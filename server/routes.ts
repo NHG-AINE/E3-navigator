@@ -9,6 +9,7 @@ import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conf
 import * as XLSX from "xlsx";
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 
 const isAdmin: RequestHandler = (req, res, next) => {
   // Temporarily public for development - remove auth check
