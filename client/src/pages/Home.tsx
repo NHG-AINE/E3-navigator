@@ -143,9 +143,12 @@ export default function Home() {
         </div>
 
         <div className="text-center pb-8">
-          <p className="text-xs text-muted-foreground" data-testid="text-credit">
-            This site and attendance tracking system was vibe coded in 10 minutes by AINE (AI-eNabled Education), Group Clinical Education, NHG Health
-          </p>
+          <div className="inline-block px-4 py-2 rounded-lg bg-muted/50" data-testid="credit-container">
+            <p className="text-sm text-muted-foreground" data-testid="text-credit">
+              This site and attendance tracking system was vibe coded in 10 minutes by{" "}
+              <span className="font-medium text-primary">AINE (AI-eNabled Education)</span>, Group Clinical Education, NHG Health
+            </p>
+          </div>
         </div>
       </div>
     </div>
