@@ -107,7 +107,7 @@ function FeedbackForm({ sessionId, speakerLabel, speakerName, onClose }: Feedbac
         </p>
       )}
       <div>
-        <p className="text-sm mb-2">How many stars would you give this {speakerLabel ? "speaker" : "session"}?</p>
+        <p className="text-sm mb-2">How would you rate this {speakerLabel ? "speaker" : "session"}?</p>
         <StarRating rating={rating} onRatingChange={setRating} />
       </div>
       <div>
