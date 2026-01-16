@@ -158,26 +158,21 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
         </ScrollArea>
 
         <div className="p-4 border-t border-border space-y-2">
-          {!session.isBreak && (
-            <Button
-              className="w-full"
-              variant="default"
-              onClick={handleCheckIn}
-              data-testid="button-check-in-session"
-            >
-              <QrCode className="w-5 h-5 mr-2" />
-              Check In to Session
-            </Button>
-          )}
           <Button
             className="w-full"
-            variant={favorite ? "secondary" : session.isBreak ? "default" : "outline"}
+            variant={favorite ? "secondary" : "default"}
             onClick={() => toggleFavorite(session.id)}
             data-testid="button-toggle-favorite"
           >
             <Heart className={`w-5 h-5 mr-2 ${favorite ? 'fill-current' : ''}`} />
             {favorite ? 'Remove from Favorites' : 'Add to Favorites'}
           </Button>
+          {!session.isBreak && (
+            <p className="text-xs text-center text-muted-foreground pt-1">
+              <QrCode className="w-3 h-3 inline mr-1" />
+              Scan QR code at the venue to check in
+            </p>
+          )}
         </div>
       </div>
     </div>
