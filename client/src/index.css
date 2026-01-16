@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LIGHT MODE - Professional Healthcare Theme */
+/* LIGHT MODE - E3 Conference Theme (Vibrant: Orange, Pink, Cyan, Purple) */
 :root {
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
@@ -14,67 +14,67 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 210 20% 98%;
+  --background: 220 25% 97%;
 
-  --foreground: 215 25% 15%;
+  --foreground: 220 30% 12%;
 
-  --border: 210 15% 88%;
+  --border: 220 20% 88%;
 
   --card: 0 0% 100%;
 
-  --card-foreground: 215 25% 15%;
+  --card-foreground: 220 30% 12%;
 
-  --card-border: 210 15% 90%;
+  --card-border: 220 20% 90%;
 
-  --sidebar: 215 30% 18%;
+  --sidebar: 220 35% 12%;
 
-  --sidebar-foreground: 210 20% 95%;
+  --sidebar-foreground: 220 20% 95%;
 
-  --sidebar-border: 215 25% 25%;
+  --sidebar-border: 220 30% 20%;
 
-  --sidebar-primary: 195 85% 45%;
+  --sidebar-primary: 24 95% 55%;
 
   --sidebar-primary-foreground: 0 0% 100%;
 
-  --sidebar-accent: 215 30% 25%;
+  --sidebar-accent: 220 35% 18%;
 
-  --sidebar-accent-foreground: 210 20% 95%;
+  --sidebar-accent-foreground: 220 20% 95%;
 
-  --sidebar-ring: 195 85% 45%;
+  --sidebar-ring: 24 95% 55%;
 
   --popover: 0 0% 100%;
 
-  --popover-foreground: 215 25% 15%;
+  --popover-foreground: 220 30% 12%;
 
-  --popover-border: 210 15% 88%;
+  --popover-border: 220 20% 88%;
 
-  --primary: 195 85% 42%;
+  --primary: 24 95% 55%;
 
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 210 15% 93%;
+  --secondary: 220 20% 93%;
 
-  --secondary-foreground: 215 25% 25%;
+  --secondary-foreground: 220 30% 20%;
 
-  --muted: 210 15% 95%;
+  --muted: 220 20% 95%;
 
-  --muted-foreground: 215 15% 45%;
+  --muted-foreground: 220 15% 45%;
 
-  --accent: 168 70% 42%;
+  --accent: 190 90% 45%;
 
   --accent-foreground: 0 0% 100%;
 
-  --destructive: 0 72% 51%;
+  --destructive: 340 80% 55%;
 
   --destructive-foreground: 0 0% 100%;
 
-  --input: 210 15% 85%;
-  --ring: 195 85% 42%;
-  --chart-1: 195 85% 42%;
-  --chart-2: 168 70% 42%;
-  --chart-3: 280 65% 55%;
-  --chart-4: 35 90% 55%;
-  --chart-5: 340 75% 55%;
+  --input: 220 20% 85%;
+  --ring: 24 95% 55%;
+  --chart-1: 24 95% 55%;
+  --chart-2: 190 90% 45%;
+  --chart-3: 280 70% 60%;
+  --chart-4: 340 80% 55%;
+  --chart-5: 168 70% 45%;
 
   --font-sans: 'Inter', sans-serif;
   --font-serif: Georgia, serif;
@@ -132,68 +132,68 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 215 25% 9%;
+  --background: 220 35% 8%;
 
-  --foreground: 210 20% 95%;
+  --foreground: 220 20% 95%;
 
-  --border: 215 20% 20%;
+  --border: 220 25% 18%;
 
-  --card: 215 25% 12%;
+  --card: 220 35% 11%;
 
-  --card-foreground: 210 20% 95%;
+  --card-foreground: 220 20% 95%;
 
-  --card-border: 215 20% 18%;
+  --card-border: 220 25% 16%;
 
-  --sidebar: 215 30% 8%;
+  --sidebar: 220 40% 6%;
 
-  --sidebar-foreground: 210 20% 95%;
+  --sidebar-foreground: 220 20% 95%;
 
-  --sidebar-border: 215 25% 15%;
+  --sidebar-border: 220 30% 14%;
 
-  --sidebar-primary: 195 85% 50%;
+  --sidebar-primary: 24 95% 58%;
 
   --sidebar-primary-foreground: 0 0% 100%;
 
-  --sidebar-accent: 215 30% 18%;
+  --sidebar-accent: 220 35% 15%;
 
-  --sidebar-accent-foreground: 210 20% 95%;
+  --sidebar-accent-foreground: 220 20% 95%;
 
-  --sidebar-ring: 195 85% 50%;
+  --sidebar-ring: 24 95% 58%;
 
-  --popover: 215 25% 12%;
+  --popover: 220 35% 11%;
 
-  --popover-foreground: 210 20% 95%;
+  --popover-foreground: 220 20% 95%;
 
-  --popover-border: 215 20% 20%;
+  --popover-border: 220 25% 18%;
 
-  --primary: 195 85% 50%;
+  --primary: 24 95% 58%;
 
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 215 20% 18%;
+  --secondary: 220 25% 16%;
 
-  --secondary-foreground: 210 20% 90%;
+  --secondary-foreground: 220 20% 90%;
 
-  --muted: 215 20% 15%;
+  --muted: 220 25% 14%;
 
-  --muted-foreground: 215 15% 60%;
+  --muted-foreground: 220 15% 60%;
 
-  --accent: 168 70% 45%;
+  --accent: 190 90% 50%;
 
   --accent-foreground: 0 0% 100%;
 
-  --destructive: 0 72% 55%;
+  --destructive: 340 80% 58%;
 
   --destructive-foreground: 0 0% 100%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 215 20% 28%;
-  --ring: 195 85% 50%;
-  --chart-1: 195 85% 50%;
-  --chart-2: 168 70% 45%;
-  --chart-3: 280 65% 60%;
-  --chart-4: 35 90% 60%;
-  --chart-5: 340 75% 60%;
+  --input: 220 25% 25%;
+  --ring: 24 95% 58%;
+  --chart-1: 24 95% 58%;
+  --chart-2: 190 90% 50%;
+  --chart-3: 280 70% 65%;
+  --chart-4: 340 80% 58%;
+  --chart-5: 168 70% 50%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(210 15% 10% / 0.00);
   --shadow-xs: 0px 2px 0px 0px hsl(210 15% 10% / 0.00);
