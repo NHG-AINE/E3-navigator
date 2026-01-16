@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
 import { formatTimeRange } from "@/lib/utils";
@@ -146,6 +147,52 @@ export default function Admin() {
     },
     onError: () => {
       toast({ title: "Failed to update capacity", variant: "destructive" });
+    },
+  });
+
+  const resetAttendeesMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/reset/attendees");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All attendees and check-ins have been reset" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/attendees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to reset attendees", variant: "destructive" });
+    },
+  });
+
+  const resetCapacityMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/reset/capacity");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All capacities reset to default (50)" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to reset capacity", variant: "destructive" });
+    },
+  });
+
+  const resetCheckInsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/reset/checkins");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All check-ins have been cleared" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/sessions"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to clear check-ins", variant: "destructive" });
     },
   });
 
@@ -302,6 +349,7 @@ export default function Admin() {
             <TabsTrigger value="sessions" data-testid="tab-sessions">Sessions & QR Codes</TabsTrigger>
             <TabsTrigger value="attendees" data-testid="tab-attendees">Attendees</TabsTrigger>
             <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
           </TabsList>
 
           <TabsContent value="sessions" className="space-y-4">
@@ -517,6 +565,136 @@ export default function Admin() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="settings" className="space-y-4">
+            <h2 className="text-lg font-semibold">Settings & Reset Options</h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                    Reset Check-ins
+                  </CardTitle>
+                  <CardDescription>
+                    Clear all check-in records but keep attendee registrations. Resets session counts to 0.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="outline" className="w-full" data-testid="button-reset-checkins">
+                        Clear All Check-ins
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-destructive" />
+                          Clear All Check-ins?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will remove all check-in records and reset session attendance counts to 0. Attendee registrations will be preserved. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetCheckInsMutation.mutate()}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          data-testid="button-confirm-reset-checkins"
+                        >
+                          {resetCheckInsMutation.isPending ? "Clearing..." : "Clear Check-ins"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-orange-500" />
+                    Reset Capacity
+                  </CardTitle>
+                  <CardDescription>
+                    Reset all session capacities back to the default value of 50.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="outline" className="w-full" data-testid="button-reset-capacity">
+                        Reset All Capacities
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-orange-500" />
+                          Reset All Capacities?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will reset all custom session capacities back to the default value of 50. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetCapacityMutation.mutate()}
+                          data-testid="button-confirm-reset-capacity"
+                        >
+                          {resetCapacityMutation.isPending ? "Resetting..." : "Reset Capacities"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+              </Card>
+
+              <Card className="border-destructive/50">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Users className="w-4 h-4 text-destructive" />
+                    Reset All Data
+                  </CardTitle>
+                  <CardDescription>
+                    Delete all attendees, check-ins, and reset session counts. Use with caution!
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" className="w-full" data-testid="button-reset-all">
+                        Reset Everything
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-destructive" />
+                          Reset All Data?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete ALL attendee registrations and check-in records. Session counts will be reset to 0. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetAttendeesMutation.mutate()}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          data-testid="button-confirm-reset-all"
+                        >
+                          {resetAttendeesMutation.isPending ? "Resetting..." : "Reset All Data"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </main>

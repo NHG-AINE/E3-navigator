@@ -314,6 +314,42 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Reset all attendees and check-ins
+  app.delete("/api/admin/reset/attendees", isAdmin, async (req, res) => {
+    try {
+      await db.delete(checkIns);
+      await db.delete(attendees);
+      await db.update(sessionCapacity).set({ currentCount: 0 });
+      res.json({ success: true, message: "All attendees and check-ins have been reset" });
+    } catch (error) {
+      console.error("Error resetting attendees:", error);
+      res.status(500).json({ message: "Failed to reset attendees" });
+    }
+  });
+
+  // Admin: Reset all session capacities to default
+  app.delete("/api/admin/reset/capacity", isAdmin, async (req, res) => {
+    try {
+      await db.delete(sessionCapacity);
+      res.json({ success: true, message: "All capacities reset to default (50)" });
+    } catch (error) {
+      console.error("Error resetting capacity:", error);
+      res.status(500).json({ message: "Failed to reset capacity" });
+    }
+  });
+
+  // Admin: Clear all check-ins (keep attendees, reset counts)
+  app.delete("/api/admin/reset/checkins", isAdmin, async (req, res) => {
+    try {
+      await db.delete(checkIns);
+      await db.update(sessionCapacity).set({ currentCount: 0 });
+      res.json({ success: true, message: "All check-ins have been cleared" });
+    } catch (error) {
+      console.error("Error clearing check-ins:", error);
+      res.status(500).json({ message: "Failed to clear check-ins" });
+    }
+  });
+
   // Get capacity for a specific session (public)
   app.get("/api/capacity/:sessionId", async (req, res) => {
     try {
