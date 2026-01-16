@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -87,6 +87,7 @@ export default function Admin() {
   const [passwordError, setPasswordError] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
+  const [selectedFeedbackSession, setSelectedFeedbackSession] = useState<string | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
@@ -142,6 +143,16 @@ export default function Admin() {
       return res.json();
     },
     enabled: !!selectedSession && isAuthenticated,
+  });
+
+  const { data: feedbackData, isLoading: feedbackLoading } = useQuery<any[]>({
+    queryKey: ["/api/admin/feedback", selectedFeedbackSession],
+    queryFn: async () => {
+      if (!selectedFeedbackSession) return [];
+      const res = await fetch(`/api/admin/feedback/${selectedFeedbackSession}`);
+      return res.json();
+    },
+    enabled: !!selectedFeedbackSession && isAuthenticated,
   });
 
   const updateCapacityMutation = useMutation({
@@ -354,10 +365,11 @@ export default function Admin() {
         </div>
 
         <Tabs defaultValue="sessions" className="space-y-4">
-          <TabsList>
+          <TabsList className="flex-wrap h-auto gap-1">
             <TabsTrigger value="sessions" data-testid="tab-sessions">Sessions & QR Codes</TabsTrigger>
             <TabsTrigger value="attendees" data-testid="tab-attendees">Attendees</TabsTrigger>
             <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
+            <TabsTrigger value="feedback" data-testid="tab-feedback">Feedback</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -578,6 +590,92 @@ export default function Admin() {
                               <Badge variant="default" className="text-xs bg-green-500">Active</Badge>
                             )}
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="feedback" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Session Feedback</h2>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => window.open("/api/admin/export/feedback", "_blank")}
+                data-testid="button-export-feedback"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Export to Excel
+              </Button>
+            </div>
+            <div className="space-y-3">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {nonBreakSessions.map(session => (
+                  <Button
+                    key={session.id}
+                    variant={selectedFeedbackSession === session.id ? "default" : "outline"}
+                    className="justify-start h-auto py-2 px-3 w-full overflow-hidden"
+                    onClick={() => setSelectedFeedbackSession(session.id)}
+                    data-testid={`button-select-feedback-session-${session.id}`}
+                  >
+                    <div className="text-left w-full min-w-0">
+                      <p className="font-medium truncate">{session.title}</p>
+                      <p className="text-xs opacity-70">Day {session.day} - {session.startTime}</p>
+                    </div>
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {selectedFeedbackSession && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {sessions.find(s => s.id === selectedFeedbackSession)?.title}
+                  </CardTitle>
+                  <CardDescription>
+                    {feedbackLoading ? "Loading..." : `${feedbackData?.length || 0} responses`}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {feedbackLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    </div>
+                  ) : !feedbackData?.length ? (
+                    <p className="text-muted-foreground text-center py-8">No feedback yet for this session.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {feedbackData.map((item: any) => (
+                        <div key={item.id} className="p-3 rounded-lg bg-muted/50">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-1">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  className={`w-4 h-4 ${
+                                    star <= item.rating
+                                      ? "fill-yellow-400 text-yellow-400"
+                                      : "text-muted-foreground"
+                                  }`}
+                                />
+                              ))}
+                              <span className="text-sm font-medium ml-1">({item.rating}/5)</span>
+                            </div>
+                            {item.speakerLabel && (
+                              <Badge variant="secondary" className="text-xs">{item.speakerLabel}</Badge>
+                            )}
+                          </div>
+                          {item.comments && (
+                            <p className="text-sm text-muted-foreground">{item.comments}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-2">
+                            {new Date(item.submittedAt).toLocaleString()}
+                          </p>
                         </div>
                       ))}
                     </div>
