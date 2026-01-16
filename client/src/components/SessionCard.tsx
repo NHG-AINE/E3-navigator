@@ -1,0 +1,119 @@
+import { Heart, Clock, MapPin, Users, AlertCircle } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useFavorites } from "@/hooks/useFavorites";
+import { formatTimeRange, getTrackColorClasses, getTrackDotColor } from "@/lib/utils";
+import type { Session, Track, Venue } from "@shared/schema";
+
+interface SessionCardProps {
+  session: Session;
+  track: Track;
+  venue: Venue;
+  onClick: () => void;
+}
+
+export function SessionCard({ session, track, venue, onClick }: SessionCardProps) {
+  const { toggleFavorite, isFavorite } = useFavorites();
+  const favorite = isFavorite(session.id);
+  const trackColors = getTrackColorClasses(track.color);
+  const dotColor = getTrackDotColor(track.color);
+
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavorite(session.id);
+  };
+
+  if (session.isBreak) {
+    return (
+      <div className="flex items-center gap-3 py-4 px-4 bg-muted/50 rounded-md">
+        <div className={`w-1.5 h-12 rounded-full ${dotColor}`} />
+        <div className="flex-1">
+          <p className="font-medium text-muted-foreground">{session.title}</p>
+          <p className="text-sm text-muted-foreground">
+            {formatTimeRange(session.startTime, session.endTime)}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Card 
+      className="hover-elevate cursor-pointer transition-all border-card-border"
+      onClick={onClick}
+      data-testid={`card-session-${session.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex gap-3">
+          <div className={`w-1.5 shrink-0 rounded-full ${dotColor}`} />
+          
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-semibold text-base leading-tight line-clamp-2 mb-1.5">
+                  {session.title}
+                </h3>
+                
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <Badge 
+                    variant="secondary" 
+                    className={`${trackColors.bg} ${trackColors.text} ${trackColors.border} border text-xs`}
+                  >
+                    {track.shortName}
+                  </Badge>
+                  
+                  {session.isFullySubscribed && (
+                    <Badge variant="secondary" className="bg-destructive/10 text-destructive border border-destructive/30 text-xs">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      Full
+                    </Badge>
+                  )}
+                  
+                  {session.isPlenary && (
+                    <Badge variant="default" className="text-xs">
+                      Plenary
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                onClick={handleFavoriteClick}
+                data-testid={`button-favorite-${session.id}`}
+              >
+                <Heart 
+                  className={`w-5 h-5 transition-colors ${
+                    favorite ? 'fill-destructive text-destructive' : 'text-muted-foreground'
+                  }`} 
+                />
+              </Button>
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-4 h-4" />
+                {formatTimeRange(session.startTime, session.endTime)}
+              </span>
+              
+              <span className="flex items-center gap-1.5">
+                <MapPin className="w-4 h-4" />
+                {venue.shortName}
+              </span>
+              
+              {session.speakers.length > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Users className="w-4 h-4" />
+                  {session.speakers.length} speaker{session.speakers.length !== 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
