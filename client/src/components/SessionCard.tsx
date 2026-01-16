@@ -10,10 +10,11 @@ interface SessionCardProps {
   session: Session;
   track: Track;
   venue: Venue;
+  isPast?: boolean;
   onClick: () => void;
 }
 
-export function SessionCard({ session, track, venue, onClick }: SessionCardProps) {
+export function SessionCard({ session, track, venue, isPast = false, onClick }: SessionCardProps) {
   const { toggleFavorite, isFavorite } = useFavorites();
   const favorite = isFavorite(session.id);
   const trackColors = getTrackColorClasses(track.color);
@@ -47,13 +48,13 @@ export function SessionCard({ session, track, venue, onClick }: SessionCardProps
 
   return (
     <Card 
-      className="hover-elevate cursor-pointer transition-all border-card-border"
+      className={`hover-elevate cursor-pointer transition-all border-card-border ${isPast ? 'opacity-50' : ''}`}
       onClick={onClick}
       data-testid={`card-session-${session.id}`}
     >
       <CardContent className="p-4">
         <div className="flex gap-3">
-          <div className={`w-1.5 shrink-0 rounded-full ${dotColor}`} />
+          <div className={`w-1.5 shrink-0 rounded-full ${isPast ? 'bg-muted-foreground' : dotColor}`} />
           
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2 mb-2">

@@ -9,8 +9,47 @@ import { SessionDetail } from "@/components/SessionDetail";
 import { sessions, tracks, venues } from "@shared/conferenceData";
 import type { Session } from "@shared/schema";
 
+function getSingaporeTime(): Date {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Singapore" }));
+}
+
+function getDefaultDay(): number {
+  const sgTime = getSingaporeTime();
+  const month = sgTime.getMonth() + 1;
+  const day = sgTime.getDate();
+  if (month === 4 && day === 16) {
+    return 2;
+  }
+  return 1;
+}
+
+function isSessionPast(session: Session): boolean {
+  const sgTime = getSingaporeTime();
+  const month = sgTime.getMonth() + 1;
+  const day = sgTime.getDate();
+  
+  if (month !== 4) return false;
+  if (day < 15) return false;
+  if (day > 16) return true;
+  
+  const sessionDay = session.day;
+  const currentDay = day === 15 ? 1 : 2;
+  
+  if (sessionDay < currentDay) return true;
+  if (sessionDay > currentDay) return false;
+  
+  const [endHour, endMinute] = session.endTime.split(":").map(Number);
+  const currentHour = sgTime.getHours();
+  const currentMinute = sgTime.getMinutes();
+  
+  if (currentHour > endHour) return true;
+  if (currentHour === endHour && currentMinute >= endMinute) return true;
+  
+  return false;
+}
+
 export default function Schedule() {
-  const [selectedDay, setSelectedDay] = useState(1);
+  const [selectedDay, setSelectedDay] = useState(getDefaultDay);
   const [selectedTrack, setSelectedTrack] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
@@ -103,6 +142,7 @@ export default function Schedule() {
                     session={session}
                     track={getTrack(session.trackId)}
                     venue={getVenue(session.venueId)}
+                    isPast={isSessionPast(session)}
                     onClick={() => setSelectedSession(session)}
                   />
                 ))}
