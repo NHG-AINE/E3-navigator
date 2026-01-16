@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db, pool } from "./db";
-import { attendees, checkIns, sessionCapacity, checkInRequestSchema, checkOutRequestSchema } from "@shared/schema";
+import { attendees, checkIns, sessionCapacity, sessionFeedback, checkInRequestSchema, checkOutRequestSchema, feedbackRequestSchema } from "@shared/schema";
 import { eq, sql, and, desc } from "drizzle-orm";
 import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conferenceData";
 import ExcelJS from "exceljs";
@@ -435,6 +435,93 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching capacity:", error);
       res.status(500).json({ message: "Failed to fetch capacity" });
+    }
+  });
+
+  // Submit session feedback (public)
+  app.post("/api/feedback", async (req, res) => {
+    try {
+      const parsed = feedbackRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid feedback data", errors: parsed.error.errors });
+      }
+
+      const { sessionId, speakerLabel, rating, comments } = parsed.data;
+
+      await db.insert(sessionFeedback).values({
+        sessionId,
+        speakerLabel: speakerLabel || null,
+        rating,
+        comments: comments || null,
+      });
+
+      res.json({ success: true, message: "Feedback submitted successfully" });
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      res.status(500).json({ message: "Failed to submit feedback" });
+    }
+  });
+
+  // Admin: Get all feedback for a session
+  app.get("/api/admin/feedback/:sessionId", isAdmin, async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const feedback = await db.select().from(sessionFeedback).where(eq(sessionFeedback.sessionId, sessionId)).orderBy(desc(sessionFeedback.submittedAt));
+      res.json(feedback);
+    } catch (error) {
+      console.error("Error fetching feedback:", error);
+      res.status(500).json({ message: "Failed to fetch feedback" });
+    }
+  });
+
+  // Admin: Get feedback summary for all sessions
+  app.get("/api/admin/feedback", isAdmin, async (req, res) => {
+    try {
+      const allFeedback = await db.select().from(sessionFeedback).orderBy(desc(sessionFeedback.submittedAt));
+      res.json(allFeedback);
+    } catch (error) {
+      console.error("Error fetching feedback:", error);
+      res.status(500).json({ message: "Failed to fetch feedback" });
+    }
+  });
+
+  // Admin: Export feedback to Excel
+  app.get("/api/admin/export/feedback", isAdmin, async (req, res) => {
+    try {
+      const allFeedback = await db.select().from(sessionFeedback).orderBy(desc(sessionFeedback.submittedAt));
+
+      const exportData = allFeedback.map(item => {
+        const session = conferenceSessionsData.find(s => s.id === item.sessionId);
+        return {
+          "Session": session?.title || "Unknown",
+          "Day": session?.day || "",
+          "Speaker": item.speakerLabel || "Session Overall",
+          "Rating": item.rating,
+          "Comments": item.comments || "",
+          "Submitted At": item.submittedAt ? new Date(item.submittedAt).toLocaleString() : "",
+        };
+      });
+
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Feedback");
+
+      if (exportData.length > 0) {
+        worksheet.columns = Object.keys(exportData[0]).map(key => ({
+          header: key,
+          key: key,
+          width: key === "Comments" ? 40 : 20
+        }));
+        exportData.forEach(row => worksheet.addRow(row));
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="e3_feedback_${new Date().toISOString().split('T')[0]}.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting feedback:", error);
+      res.status(500).json({ message: "Failed to export feedback" });
     }
   });
 
