@@ -290,68 +290,21 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
               </>
             )}
 
-            {!session.isBreak && (
-              <>
-                <Separator />
-                <div>
-                  <Button
-                    variant="outline"
-                    onClick={() => setFeedbackOpen(true)}
-                    className="w-full"
-                    data-testid="button-give-feedback"
-                  >
-                    <MessageSquare className="w-5 h-5 mr-2" />
-                    Give Feedback
-                  </Button>
-                </div>
-              </>
-            )}
-
-            <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2">
-                    <MessageSquare className="w-5 h-5" />
-                    Session Feedback
-                  </DialogTitle>
-                </DialogHeader>
-                <div className="py-2">
-                  {showSpeakerFeedback ? (
-                    <Tabs defaultValue="speaker1" className="w-full">
-                      <TabsList className="grid w-full grid-cols-2 mb-4">
-                        <TabsTrigger value="speaker1" data-testid="tab-speaker1">Speaker 1</TabsTrigger>
-                        <TabsTrigger value="speaker2" data-testid="tab-speaker2">Speaker 2</TabsTrigger>
-                      </TabsList>
-                      <TabsContent value="speaker1">
-                        <FeedbackForm
-                          sessionId={session.id}
-                          speakerLabel="Speaker 1"
-                          speakerName={presenters[0]?.name}
-                          onClose={() => setFeedbackOpen(false)}
-                        />
-                      </TabsContent>
-                      <TabsContent value="speaker2">
-                        <FeedbackForm
-                          sessionId={session.id}
-                          speakerLabel="Speaker 2"
-                          speakerName={presenters[1]?.name}
-                          onClose={() => setFeedbackOpen(false)}
-                        />
-                      </TabsContent>
-                    </Tabs>
-                  ) : (
-                    <FeedbackForm 
-                      sessionId={session.id} 
-                      onClose={() => setFeedbackOpen(false)}
-                    />
-                  )}
-                </div>
-              </DialogContent>
-            </Dialog>
           </div>
         </ScrollArea>
 
         <div className="p-4 border-t border-border space-y-2">
+          {!session.isBreak && (
+            <Button
+              variant="outline"
+              onClick={() => setFeedbackOpen(true)}
+              className="w-full"
+              data-testid="button-give-feedback"
+            >
+              <MessageSquare className="w-5 h-5 mr-2" />
+              Give Feedback
+            </Button>
+          )}
           <Button
             className="w-full"
             variant={favorite ? "secondary" : "default"}
@@ -369,6 +322,48 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
           )}
         </div>
       </div>
+
+      <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
+        <DialogContent className="sm:max-w-md z-[300]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5" />
+              Session Feedback
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            {showSpeakerFeedback ? (
+              <Tabs defaultValue="speaker1" className="w-full">
+                <TabsList className="grid w-full grid-cols-2 mb-4">
+                  <TabsTrigger value="speaker1" data-testid="tab-speaker1">Speaker 1</TabsTrigger>
+                  <TabsTrigger value="speaker2" data-testid="tab-speaker2">Speaker 2</TabsTrigger>
+                </TabsList>
+                <TabsContent value="speaker1">
+                  <FeedbackForm
+                    sessionId={session.id}
+                    speakerLabel="Speaker 1"
+                    speakerName={presenters[0]?.name}
+                    onClose={() => setFeedbackOpen(false)}
+                  />
+                </TabsContent>
+                <TabsContent value="speaker2">
+                  <FeedbackForm
+                    sessionId={session.id}
+                    speakerLabel="Speaker 2"
+                    speakerName={presenters[1]?.name}
+                    onClose={() => setFeedbackOpen(false)}
+                  />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <FeedbackForm 
+                sessionId={session.id} 
+                onClose={() => setFeedbackOpen(false)}
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
