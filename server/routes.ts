@@ -10,6 +10,12 @@ import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conf
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
 
 const isAdmin: RequestHandler = (req, res, next) => {
+  // Temporarily public for development - remove auth check
+  // To restrict access later, uncomment the auth check below
+  next();
+  return;
+  
+  /* 
   const user = req.user as any;
   if (!req.isAuthenticated() || !user?.claims?.email) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -19,6 +25,7 @@ const isAdmin: RequestHandler = (req, res, next) => {
     return res.status(403).json({ message: "Forbidden: Admin access required" });
   }
   next();
+  */
 };
 
 export async function registerRoutes(
