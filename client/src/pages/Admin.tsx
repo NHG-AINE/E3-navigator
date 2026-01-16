@@ -524,12 +524,12 @@ export default function Admin() {
                   <Button
                     key={session.id}
                     variant={selectedSession === session.id ? "default" : "outline"}
-                    className="justify-start h-auto py-2 px-3"
+                    className="justify-start h-auto py-2 px-3 w-full overflow-hidden"
                     onClick={() => setSelectedSession(session.id)}
                     data-testid={`button-select-session-${session.id}`}
                   >
-                    <div className="text-left">
-                      <p className="font-medium line-clamp-1">{session.title}</p>
+                    <div className="text-left w-full min-w-0">
+                      <p className="font-medium truncate">{session.title}</p>
                       <p className="text-xs opacity-70">Day {session.day} - {session.startTime}</p>
                     </div>
                   </Button>
