@@ -76,12 +76,6 @@ export function SessionCard({ session, track, venue, onClick }: SessionCardProps
                       Full
                     </Badge>
                   )}
-                  
-                  {session.isPlenary && (
-                    <Badge variant="default" className="text-xs">
-                      Plenary
-                    </Badge>
-                  )}
                 </div>
               </div>
               
