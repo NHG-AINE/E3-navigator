@@ -57,7 +57,6 @@ export default function Home() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
       </div>
-
       <div className="max-w-4xl mx-auto px-4 -mt-16 relative z-10">
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-4 border-background shadow-xl mb-4">
@@ -68,9 +67,7 @@ export default function Home() {
               data-testid="img-e3-logo"
             />
           </div>
-          <h1 className="text-2xl sm:text-4xl font-bold mb-2" data-testid="text-conference-title">
-            NHG Health E3 Conference
-          </h1>
+          <h1 className="text-2xl sm:text-4xl font-bold mb-2" data-testid="text-conference-title">E3</h1>
           <p className="text-lg sm:text-xl text-primary font-semibold mb-1" data-testid="text-tagline">
             Educate, Elevate, Evolve
           </p>
