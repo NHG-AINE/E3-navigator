@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Heart, Clock, MapPin, Users, AlertCircle, X, Building2, ChevronRight, QrCode, Star, MessageSquare, ChevronDown, ChevronUp, Send } from "lucide-react";
+import { Heart, Clock, MapPin, Users, AlertCircle, X, Building2, ChevronRight, QrCode, Star, MessageSquare, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFavorites } from "@/hooks/useFavorites";
 import { formatTimeRange, formatDate, getTrackColorClasses, getTrackDotColor } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
@@ -48,9 +49,10 @@ interface FeedbackFormProps {
   sessionId: string;
   speakerLabel?: string;
   speakerName?: string;
+  onClose?: () => void;
 }
 
-function FeedbackForm({ sessionId, speakerLabel, speakerName }: FeedbackFormProps) {
+function FeedbackForm({ sessionId, speakerLabel, speakerName, onClose }: FeedbackFormProps) {
   const [rating, setRating] = useState(0);
   const [comments, setComments] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -82,12 +84,17 @@ function FeedbackForm({ sessionId, speakerLabel, speakerName }: FeedbackFormProp
 
   if (submitted) {
     return (
-      <div className="text-center py-4">
-        <div className="text-green-500 mb-2">
-          <Star className="w-8 h-8 mx-auto fill-current" />
+      <div className="text-center py-6">
+        <div className="text-green-500 mb-3">
+          <Star className="w-12 h-12 mx-auto fill-current" />
         </div>
-        <p className="font-medium">Thank you for your feedback!</p>
-        <p className="text-sm text-muted-foreground">Your response has been recorded.</p>
+        <p className="font-medium text-lg">Thank you for your feedback!</p>
+        <p className="text-sm text-muted-foreground mb-4">Your response has been recorded.</p>
+        {onClose && (
+          <Button variant="outline" onClick={onClose} data-testid="button-close-feedback">
+            Close
+          </Button>
+        )}
       </div>
     );
   }
@@ -114,15 +121,27 @@ function FeedbackForm({ sessionId, speakerLabel, speakerName }: FeedbackFormProp
           data-testid="textarea-feedback-comments"
         />
       </div>
-      <Button
-        onClick={handleSubmit}
-        disabled={rating === 0 || isSubmitting}
-        className="w-full"
-        data-testid="button-submit-feedback"
-      >
-        <Send className="w-4 h-4 mr-2" />
-        {isSubmitting ? "Submitting..." : "Submit Feedback"}
-      </Button>
+      <div className="flex gap-2 pt-2">
+        {onClose && (
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="flex-1"
+            data-testid="button-back-feedback"
+          >
+            Back
+          </Button>
+        )}
+        <Button
+          onClick={handleSubmit}
+          disabled={rating === 0 || isSubmitting}
+          className="flex-1"
+          data-testid="button-submit-feedback"
+        >
+          <Send className="w-4 h-4 mr-2" />
+          {isSubmitting ? "Submitting..." : "Submit"}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -275,53 +294,60 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
               <>
                 <Separator />
                 <div>
-                  <button
-                    onClick={() => setFeedbackOpen(!feedbackOpen)}
-                    className="w-full flex items-center justify-between py-2"
-                    data-testid="button-toggle-feedback"
+                  <Button
+                    variant="outline"
+                    onClick={() => setFeedbackOpen(true)}
+                    className="w-full"
+                    data-testid="button-give-feedback"
                   >
-                    <h2 className="font-semibold flex items-center gap-2">
-                      <MessageSquare className="w-5 h-5" />
-                      Give Feedback
-                    </h2>
-                    {feedbackOpen ? (
-                      <ChevronUp className="w-5 h-5 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5 text-muted-foreground" />
-                    )}
-                  </button>
-
-                  {feedbackOpen && (
-                    <div className="mt-4 p-4 bg-muted/30 rounded-lg">
-                      {showSpeakerFeedback ? (
-                        <Tabs defaultValue="speaker1" className="w-full">
-                          <TabsList className="grid w-full grid-cols-2 mb-4">
-                            <TabsTrigger value="speaker1" data-testid="tab-speaker1">Speaker 1</TabsTrigger>
-                            <TabsTrigger value="speaker2" data-testid="tab-speaker2">Speaker 2</TabsTrigger>
-                          </TabsList>
-                          <TabsContent value="speaker1">
-                            <FeedbackForm
-                              sessionId={session.id}
-                              speakerLabel="Speaker 1"
-                              speakerName={presenters[0]?.name}
-                            />
-                          </TabsContent>
-                          <TabsContent value="speaker2">
-                            <FeedbackForm
-                              sessionId={session.id}
-                              speakerLabel="Speaker 2"
-                              speakerName={presenters[1]?.name}
-                            />
-                          </TabsContent>
-                        </Tabs>
-                      ) : (
-                        <FeedbackForm sessionId={session.id} />
-                      )}
-                    </div>
-                  )}
+                    <MessageSquare className="w-5 h-5 mr-2" />
+                    Give Feedback
+                  </Button>
                 </div>
               </>
             )}
+
+            <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5" />
+                    Session Feedback
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="py-2">
+                  {showSpeakerFeedback ? (
+                    <Tabs defaultValue="speaker1" className="w-full">
+                      <TabsList className="grid w-full grid-cols-2 mb-4">
+                        <TabsTrigger value="speaker1" data-testid="tab-speaker1">Speaker 1</TabsTrigger>
+                        <TabsTrigger value="speaker2" data-testid="tab-speaker2">Speaker 2</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="speaker1">
+                        <FeedbackForm
+                          sessionId={session.id}
+                          speakerLabel="Speaker 1"
+                          speakerName={presenters[0]?.name}
+                          onClose={() => setFeedbackOpen(false)}
+                        />
+                      </TabsContent>
+                      <TabsContent value="speaker2">
+                        <FeedbackForm
+                          sessionId={session.id}
+                          speakerLabel="Speaker 2"
+                          speakerName={presenters[1]?.name}
+                          onClose={() => setFeedbackOpen(false)}
+                        />
+                      </TabsContent>
+                    </Tabs>
+                  ) : (
+                    <FeedbackForm 
+                      sessionId={session.id} 
+                      onClose={() => setFeedbackOpen(false)}
+                    />
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </ScrollArea>
 
