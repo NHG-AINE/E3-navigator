@@ -17,7 +17,6 @@ import { formatTimeRange } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
 import e3Logo from "@assets/e3_logo.png";
 
-const ADMIN_PASSWORD = "nhge3admin123";
 const AUTH_KEY = "e3_admin_auth";
 const AUTH_EXPIRY_HOURS = 24;
 
@@ -86,20 +85,30 @@ export default function Admin() {
   const [isAuthenticated, setIsAuthenticated] = useState(isAdminAuthenticated());
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
   const [newCapacity, setNewCapacity] = useState<number>(50);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === ADMIN_PASSWORD) {
-      setAdminAuthenticated();
-      setIsAuthenticated(true);
-      setPasswordError(false);
-    } else {
+    setIsLoggingIn(true);
+    setPasswordError(false);
+    
+    try {
+      const res = await apiRequest("POST", "/api/admin/login", { password });
+      if (res.ok) {
+        setAdminAuthenticated();
+        setIsAuthenticated(true);
+      } else {
+        setPasswordError(true);
+      }
+    } catch {
       setPasswordError(true);
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -226,8 +235,8 @@ export default function Admin() {
                   <p className="text-sm text-destructive">Incorrect password</p>
                 )}
               </div>
-              <Button type="submit" className="w-full" data-testid="button-admin-login">
-                Access Dashboard
+              <Button type="submit" className="w-full" disabled={isLoggingIn} data-testid="button-admin-login">
+                {isLoggingIn ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Verifying...</> : "Access Dashboard"}
               </Button>
               <Button 
                 type="button" 

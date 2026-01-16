@@ -6,7 +6,7 @@ import { db, pool } from "./db";
 import { attendees, checkIns, sessionCapacity, checkInRequestSchema, checkOutRequestSchema } from "@shared/schema";
 import { eq, sql, and, desc } from "drizzle-orm";
 import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conferenceData";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
@@ -207,6 +207,21 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Login with password
+  app.post("/api/admin/login", (req, res) => {
+    const { password } = req.body;
+    
+    if (!ADMIN_PASSWORD) {
+      return res.status(500).json({ message: "Admin password not configured" });
+    }
+    
+    if (password === ADMIN_PASSWORD) {
+      return res.json({ success: true });
+    }
+    
+    return res.status(401).json({ message: "Invalid password" });
+  });
+
   // Admin: Get all check-ins for a session
   app.get("/api/admin/sessions/:sessionId/checkins", isAdmin, async (req, res) => {
     try {
@@ -380,11 +395,19 @@ export async function registerRoutes(
         };
       });
 
-      const worksheet = XLSX.utils.json_to_sheet(exportData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Check-ins");
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Check-ins");
 
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+      if (exportData.length > 0) {
+        worksheet.columns = Object.keys(exportData[0]).map(key => ({
+          header: key,
+          key: key,
+          width: 20
+        }));
+        exportData.forEach(row => worksheet.addRow(row));
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
 
       res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       res.setHeader("Content-Disposition", `attachment; filename="e3_checkins_${new Date().toISOString().split('T')[0]}.xlsx"`);
