@@ -1,20 +1,49 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2 } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
 import { formatTimeRange } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
 import e3Logo from "@assets/e3_logo.png";
+
+const ADMIN_PASSWORD = "nhge3admin123";
+const AUTH_KEY = "e3_admin_auth";
+const AUTH_EXPIRY_HOURS = 24;
+
+function isAdminAuthenticated(): boolean {
+  try {
+    const stored = localStorage.getItem(AUTH_KEY);
+    if (!stored) return false;
+    const { expiresAt } = JSON.parse(stored);
+    if (Date.now() > expiresAt) {
+      localStorage.removeItem(AUTH_KEY);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function setAdminAuthenticated() {
+  localStorage.setItem(AUTH_KEY, JSON.stringify({
+    expiresAt: Date.now() + AUTH_EXPIRY_HOURS * 60 * 60 * 1000,
+  }));
+}
+
+function clearAdminAuth() {
+  localStorage.removeItem(AUTH_KEY);
+}
 
 interface AdminStats {
   totalAttendees: number;
@@ -50,21 +79,34 @@ interface CheckInItem {
 }
 
 export default function Admin() {
-  const { user, isLoading: authLoading, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [isAuthenticated, setIsAuthenticated] = useState(isAdminAuthenticated());
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
   const [newCapacity, setNewCapacity] = useState<number>(50);
 
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      window.location.href = "/api/login";
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === ADMIN_PASSWORD) {
+      setAdminAuthenticated();
+      setIsAuthenticated(true);
+      setPasswordError(false);
+    } else {
+      setPasswordError(true);
     }
-  }, [authLoading, isAuthenticated]);
+  };
+
+  const handleLogout = () => {
+    clearAdminAuth();
+    setIsAuthenticated(false);
+    setPassword("");
+  };
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
@@ -86,7 +128,7 @@ export default function Admin() {
     queryKey: ["/api/admin/sessions", selectedSession, "checkins"],
     queryFn: async () => {
       if (!selectedSession) return [];
-      const res = await fetch(`/api/admin/sessions/${selectedSession}/checkins`, { credentials: "include" });
+      const res = await fetch(`/api/admin/sessions/${selectedSession}/checkins`);
       return res.json();
     },
     enabled: !!selectedSession && isAuthenticated,
@@ -107,16 +149,54 @@ export default function Admin() {
     },
   });
 
-  if (authLoading) {
+  if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-sm">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <Lock className="w-8 h-8 text-primary" />
+            </div>
+            <CardTitle>Admin Access</CardTitle>
+            <CardDescription>Enter the admin password to continue</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter admin password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setPasswordError(false);
+                  }}
+                  data-testid="input-admin-password"
+                />
+                {passwordError && (
+                  <p className="text-sm text-destructive">Incorrect password</p>
+                )}
+              </div>
+              <Button type="submit" className="w-full" data-testid="button-admin-login">
+                Access Dashboard
+              </Button>
+              <Button 
+                type="button" 
+                variant="ghost" 
+                className="w-full" 
+                onClick={() => setLocation("/")}
+                data-testid="button-back-home"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Home
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     );
-  }
-
-  if (!isAuthenticated) {
-    return null;
   }
 
   const nonBreakSessions = sessions.filter(s => !s.isBreak);
@@ -145,10 +225,7 @@ export default function Admin() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground hidden sm:block">
-              {user?.firstName} {user?.lastName}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => logout()} data-testid="button-logout">
+            <Button variant="outline" size="sm" onClick={handleLogout} data-testid="button-logout">
               <LogOut className="w-4 h-4 mr-2" />
               Logout
             </Button>

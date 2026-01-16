@@ -1,4 +1,4 @@
-import { Heart, Map, Calendar, Home } from "lucide-react";
+import { Heart, Map, Calendar, Home, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -81,6 +81,17 @@ export function Header() {
           </Link>
 
           <ThemeToggle />
+          
+          <Link href="/admin" asChild>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="opacity-50 hover:opacity-100"
+              data-testid="nav-admin"
+            >
+              <Settings className="w-4 h-4" />
+            </Button>
+          </Link>
         </nav>
       </div>
     </header>
