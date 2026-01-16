@@ -12,6 +12,41 @@ import { formatTimeRange } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
 import e3Logo from "@assets/e3_logo.png";
 
+const STORAGE_KEY = "e3_attendee_info";
+const EXPIRY_HOURS = 72;
+
+interface StoredAttendeeInfo {
+  email: string;
+  name: string;
+  organization: string;
+  expiresAt: number;
+}
+
+function getStoredAttendeeInfo(): StoredAttendeeInfo | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return null;
+    const data: StoredAttendeeInfo = JSON.parse(stored);
+    if (Date.now() > data.expiresAt) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function saveAttendeeInfo(email: string, name: string, organization: string) {
+  const data: StoredAttendeeInfo = {
+    email,
+    name,
+    organization,
+    expiresAt: Date.now() + EXPIRY_HOURS * 60 * 60 * 1000,
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
 export default function CheckIn() {
   const [, params] = useRoute("/checkin/:sessionId");
   const [, setLocation] = useLocation();
@@ -23,6 +58,15 @@ export default function CheckIn() {
   const [organization, setOrganization] = useState("");
   const [isCheckedIn, setIsCheckedIn] = useState(false);
   const [sessionInfo, setSessionInfo] = useState<{ title: string; startTime: string; endTime: string } | null>(null);
+
+  useEffect(() => {
+    const stored = getStoredAttendeeInfo();
+    if (stored) {
+      setEmail(stored.email);
+      setName(stored.name);
+      setOrganization(stored.organization);
+    }
+  }, []);
 
   const session = sessions.find(s => s.id === sessionId);
   const track = session ? tracks.find(t => t.id === session.trackId) : null;
@@ -44,6 +88,7 @@ export default function CheckIn() {
       return res.json();
     },
     onSuccess: (data) => {
+      saveAttendeeInfo(email.trim(), name.trim(), organization.trim());
       setIsCheckedIn(true);
       setSessionInfo(data.session);
       toast({
