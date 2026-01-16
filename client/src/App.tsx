@@ -30,12 +30,31 @@ function AppContent() {
   const [isCheckIn] = useRoute("/checkin/:sessionId");
   const [isAdmin] = useRoute("/admin");
 
+  const stickyFooter = (
+    <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
+      <p className="text-xs text-center text-muted-foreground">
+        This site and attendance tracking system was vibe coded in 10 minutes by{" "}
+        <span className="font-medium text-primary">AINE (AI-eNabled Education)</span>, Group Clinical Education, NHG Health
+      </p>
+    </footer>
+  );
+
   if (isCheckIn) {
-    return <CheckIn />;
+    return (
+      <>
+        <CheckIn />
+        {stickyFooter}
+      </>
+    );
   }
 
   if (isAdmin) {
-    return <Admin />;
+    return (
+      <>
+        <Admin />
+        {stickyFooter}
+      </>
+    );
   }
 
   return (
@@ -44,12 +63,7 @@ function AppContent() {
       <main className="flex-1 flex flex-col overflow-hidden pb-10">
         <MainRouter />
       </main>
-      <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
-        <p className="text-xs text-center text-muted-foreground">
-          This site and attendance tracking system was vibe coded in 10 minutes by{" "}
-          <span className="font-medium text-primary">AINE (AI-eNabled Education)</span>, Group Clinical Education, NHG Health
-        </p>
-      </footer>
+      {stickyFooter}
     </div>
   );
 }
