@@ -6,6 +6,7 @@ import { db, pool } from "./db";
 import { attendees, checkIns, sessionCapacity, checkInRequestSchema, checkOutRequestSchema } from "@shared/schema";
 import { eq, sql, and, desc } from "drizzle-orm";
 import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conferenceData";
+import * as XLSX from "xlsx";
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
 
@@ -347,6 +348,49 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error clearing check-ins:", error);
       res.status(500).json({ message: "Failed to clear check-ins" });
+    }
+  });
+
+  // Admin: Export check-ins to Excel
+  app.get("/api/admin/export/checkins", isAdmin, async (req, res) => {
+    try {
+      const allCheckIns = await db
+        .select({
+          checkIn: checkIns,
+          attendee: attendees,
+        })
+        .from(checkIns)
+        .innerJoin(attendees, eq(checkIns.attendeeId, attendees.id))
+        .orderBy(desc(checkIns.checkedInAt));
+
+      const exportData = allCheckIns.map(item => {
+        const session = conferenceSessionsData.find(s => s.id === item.checkIn.sessionId);
+        const venue = session ? venues.find(v => v.id === session.venueId) : null;
+        return {
+          "Session": session?.title || "Unknown",
+          "Day": session?.day || "",
+          "Session Time": session ? `${session.startTime} - ${session.endTime}` : "",
+          "Venue": venue?.name || "",
+          "Attendee Name": item.attendee.name,
+          "Email": item.attendee.email,
+          "Organization": item.attendee.organization || "",
+          "Check-in Time": item.checkIn.checkedInAt ? new Date(item.checkIn.checkedInAt).toLocaleString() : "",
+          "Check-out Time": item.checkIn.checkedOutAt ? new Date(item.checkIn.checkedOutAt).toLocaleString() : "",
+        };
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Check-ins");
+
+      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="e3_checkins_${new Date().toISOString().split('T')[0]}.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting check-ins:", error);
+      res.status(500).json({ message: "Failed to export check-ins" });
     }
   });
 

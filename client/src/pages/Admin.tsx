@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -497,8 +497,19 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="checkins" className="space-y-4">
-            <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">View Check-ins by Session</h2>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => window.open("/api/admin/export/checkins", "_blank")}
+                data-testid="button-export-checkins"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Export to Excel
+              </Button>
+            </div>
+            <div className="space-y-3">
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {nonBreakSessions.map(session => (
                   <Button
