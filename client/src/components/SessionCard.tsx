@@ -26,13 +26,20 @@ export function SessionCard({ session, track, venue, onClick }: SessionCardProps
 
   if (session.isBreak) {
     return (
-      <div className="flex items-center gap-3 py-4 px-4 bg-muted/50 rounded-md">
+      <div className="flex items-center gap-3 py-4 px-4 bg-muted/50 rounded-md" data-testid={`card-break-${session.id}`}>
         <div className={`w-1.5 h-12 rounded-full ${dotColor}`} />
         <div className="flex-1">
           <p className="font-medium text-muted-foreground">{session.title}</p>
-          <p className="text-sm text-muted-foreground">
-            {formatTimeRange(session.startTime, session.endTime)}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5" />
+              {formatTimeRange(session.startTime, session.endTime)}
+            </span>
+            <span className="flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5" />
+              {venue.shortName} ({venue.level})
+            </span>
+          </div>
         </div>
       </div>
     );
