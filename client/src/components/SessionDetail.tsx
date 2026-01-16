@@ -296,9 +296,8 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
         <div className="p-4 border-t border-border space-y-2">
           {!session.isBreak && (
             <Button
-              variant="outline"
               onClick={() => setFeedbackOpen(true)}
-              className="w-full"
+              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white"
               data-testid="button-give-feedback"
             >
               <MessageSquare className="w-5 h-5 mr-2" />
