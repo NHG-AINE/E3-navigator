@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
@@ -21,6 +21,13 @@ function getDefaultDay(): number {
     return 2;
   }
   return 1;
+}
+
+function isConferenceDay(): boolean {
+  const sgTime = getSingaporeTime();
+  const month = sgTime.getMonth() + 1;
+  const day = sgTime.getDate();
+  return month === 4 && (day === 15 || day === 16);
 }
 
 function isSessionPast(session: Session): boolean {
@@ -48,11 +55,61 @@ function isSessionPast(session: Session): boolean {
   return false;
 }
 
+function isSessionOngoing(session: Session): boolean {
+  const sgTime = getSingaporeTime();
+  const month = sgTime.getMonth() + 1;
+  const day = sgTime.getDate();
+  
+  if (month !== 4 || (day !== 15 && day !== 16)) return false;
+  
+  const sessionDay = session.day;
+  const currentDay = day === 15 ? 1 : 2;
+  
+  if (sessionDay !== currentDay) return false;
+  
+  const [startHour, startMinute] = session.startTime.split(":").map(Number);
+  const [endHour, endMinute] = session.endTime.split(":").map(Number);
+  const currentHour = sgTime.getHours();
+  const currentMinute = sgTime.getMinutes();
+  
+  const currentMinutes = currentHour * 60 + currentMinute;
+  const startMinutes = startHour * 60 + startMinute;
+  const endMinutes = endHour * 60 + endMinute;
+  
+  return currentMinutes >= startMinutes && currentMinutes < endMinutes;
+}
+
+function findCurrentOrNextSessionTime(sessionsForDay: Session[]): string | null {
+  const sgTime = getSingaporeTime();
+  const currentHour = sgTime.getHours();
+  const currentMinute = sgTime.getMinutes();
+  const currentMinutes = currentHour * 60 + currentMinute;
+  
+  const sortedSessions = [...sessionsForDay].sort((a, b) => 
+    a.startTime.localeCompare(b.startTime)
+  );
+  
+  for (const session of sortedSessions) {
+    const [startHour, startMinute] = session.startTime.split(":").map(Number);
+    const [endHour, endMinute] = session.endTime.split(":").map(Number);
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+    
+    if (currentMinutes < endMinutes) {
+      return `${session.startTime}-${session.endTime}`;
+    }
+  }
+  
+  return null;
+}
+
 export default function Schedule() {
   const [selectedDay, setSelectedDay] = useState(getDefaultDay);
   const [selectedTrack, setSelectedTrack] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [hasScrolled, setHasScrolled] = useState(false);
+  const timeSlotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const filteredSessions = useMemo(() => {
     return sessions
@@ -98,6 +155,25 @@ export default function Schedule() {
     return groups;
   }, [filteredSessions]);
 
+  // Auto-scroll to current time slot on conference days
+  useEffect(() => {
+    if (hasScrolled || !isConferenceDay()) return;
+    
+    const sessionsForDay = sessions.filter(s => s.day === selectedDay);
+    const targetTime = findCurrentOrNextSessionTime(sessionsForDay);
+    
+    if (targetTime) {
+      // Small delay to ensure refs are set
+      setTimeout(() => {
+        const element = timeSlotRefs.current.get(targetTime);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setHasScrolled(true);
+        }
+      }, 100);
+    }
+  }, [selectedDay, hasScrolled, groupedSessions]);
+
   return (
     <div className="flex flex-col h-full">
       <div className="p-4 space-y-4 border-b border-border bg-background">
@@ -135,7 +211,13 @@ export default function Schedule() {
             </div>
           ) : (
             groupedSessions.map(({ time, sessions: groupSessions }) => (
-              <div key={time} className="space-y-3">
+              <div 
+                key={time} 
+                className="space-y-3"
+                ref={(el) => {
+                  if (el) timeSlotRefs.current.set(time, el);
+                }}
+              >
                 {groupSessions.map((session) => (
                   <SessionCard
                     key={session.id}
@@ -143,6 +225,7 @@ export default function Schedule() {
                     track={getTrack(session.trackId)}
                     venue={getVenue(session.venueId)}
                     isPast={isSessionPast(session)}
+                    isOngoing={isSessionOngoing(session)}
                     onClick={() => setSelectedSession(session)}
                   />
                 ))}

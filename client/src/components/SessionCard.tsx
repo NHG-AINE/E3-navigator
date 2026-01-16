@@ -11,10 +11,11 @@ interface SessionCardProps {
   track: Track;
   venue: Venue;
   isPast?: boolean;
+  isOngoing?: boolean;
   onClick: () => void;
 }
 
-export function SessionCard({ session, track, venue, isPast = false, onClick }: SessionCardProps) {
+export function SessionCard({ session, track, venue, isPast = false, isOngoing = false, onClick }: SessionCardProps) {
   const { toggleFavorite, isFavorite } = useFavorites();
   const favorite = isFavorite(session.id);
   const trackColors = getTrackColorClasses(track.color);
@@ -46,15 +47,21 @@ export function SessionCard({ session, track, venue, isPast = false, onClick }: 
     );
   }
 
+  const cardClasses = isPast 
+    ? 'opacity-50' 
+    : isOngoing 
+      ? 'ring-2 ring-green-500 border-green-500 bg-green-50 dark:bg-green-950/30' 
+      : '';
+
   return (
     <Card 
-      className={`hover-elevate cursor-pointer transition-all border-card-border ${isPast ? 'opacity-50' : ''}`}
+      className={`hover-elevate cursor-pointer transition-all border-card-border ${cardClasses}`}
       onClick={onClick}
       data-testid={`card-session-${session.id}`}
     >
       <CardContent className="p-4">
         <div className="flex gap-3">
-          <div className={`w-1.5 shrink-0 rounded-full ${isPast ? 'bg-muted-foreground' : dotColor}`} />
+          <div className={`w-1.5 shrink-0 rounded-full ${isPast ? 'bg-muted-foreground' : isOngoing ? 'bg-green-500 animate-pulse' : dotColor}`} />
           
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2 mb-2">
@@ -70,6 +77,12 @@ export function SessionCard({ session, track, venue, isPast = false, onClick }: 
                   >
                     {track.shortName}
                   </Badge>
+                  
+                  {isOngoing && (
+                    <Badge variant="secondary" className="bg-green-500 text-white border-green-600 text-xs animate-pulse">
+                      Ongoing
+                    </Badge>
+                  )}
                   
                   {session.isFullySubscribed && (
                     <Badge variant="secondary" className="bg-destructive/10 text-destructive border border-destructive/30 text-xs">
