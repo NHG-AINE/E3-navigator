@@ -133,13 +133,19 @@ export default function Home() {
           </CardContent>
         </Card>
 
-        <div className="text-center pb-8">
+        <div className="text-center pb-4">
           <Link href="/venues" asChild>
             <Button variant="ghost" size="sm" className="gap-2" data-testid="button-venue-info">
               <MapPin className="w-4 h-4" />
               View Venue Information
             </Button>
           </Link>
+        </div>
+
+        <div className="text-center pb-8">
+          <p className="text-xs text-muted-foreground" data-testid="text-credit">
+            This site and attendance tracking system was vibe coded in 10 minutes by AINE (AI-eNabled Education), Group Clinical Education, NHG Health
+          </p>
         </div>
       </div>
     </div>
