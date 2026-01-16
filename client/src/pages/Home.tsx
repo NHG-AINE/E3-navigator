@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar, MapPin, Users, Clock, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
@@ -11,34 +12,38 @@ export default function Home() {
       icon: Calendar,
       title: "2 Days",
       description: "April 15-16, 2026",
+      testId: "highlight-days",
     },
     {
       icon: Users,
       title: "60+ Sessions",
       description: "Across 9 tracks",
+      testId: "highlight-sessions",
     },
     {
       icon: MapPin,
       title: "CHI Singapore",
       description: "Centre for Healthcare Innovation",
+      testId: "highlight-venue",
     },
     {
       icon: Clock,
       title: "Full Day",
       description: "8:00 AM - 5:30 PM",
+      testId: "highlight-time",
     },
   ];
 
   const tracks = [
-    { name: "Plenary", color: "bg-blue-500" },
-    { name: "Admin", color: "bg-purple-500" },
-    { name: "AINE", color: "bg-cyan-500" },
-    { name: "EDU FUNdamentals", color: "bg-green-500" },
-    { name: "EduResearch", color: "bg-orange-500" },
-    { name: "HuMe", color: "bg-pink-500" },
-    { name: "Simulation & Innovation", color: "bg-yellow-500" },
-    { name: "Informatics", color: "bg-red-500" },
-    { name: "IPE", color: "bg-indigo-500" },
+    { name: "Plenary", color: "bg-blue-500 dark:bg-blue-400" },
+    { name: "Admin", color: "bg-purple-500 dark:bg-purple-400" },
+    { name: "AINE", color: "bg-cyan-500 dark:bg-cyan-400" },
+    { name: "EDU FUNdamentals", color: "bg-green-500 dark:bg-green-400" },
+    { name: "EduResearch", color: "bg-orange-500 dark:bg-orange-400" },
+    { name: "HuMe", color: "bg-pink-500 dark:bg-pink-400" },
+    { name: "Simulation & Innovation", color: "bg-yellow-500 dark:bg-yellow-400" },
+    { name: "Informatics", color: "bg-red-500 dark:bg-red-400" },
+    { name: "IPE", color: "bg-indigo-500 dark:bg-indigo-400" },
   ];
 
   return (
@@ -74,13 +79,13 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
-          {highlights.map((item, index) => (
-            <Card key={index} className="text-center">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8" data-testid="section-highlights">
+          {highlights.map((item) => (
+            <Card key={item.testId} className="text-center" data-testid={`card-${item.testId}`}>
               <CardContent className="p-4">
                 <item.icon className="w-8 h-8 mx-auto mb-2 text-primary" />
-                <p className="font-semibold text-sm">{item.title}</p>
-                <p className="text-xs text-muted-foreground">{item.description}</p>
+                <p className="font-semibold text-sm" data-testid={`text-${item.testId}-title`}>{item.title}</p>
+                <p className="text-xs text-muted-foreground" data-testid={`text-${item.testId}-desc`}>{item.description}</p>
               </CardContent>
             </Card>
           ))}
@@ -100,28 +105,29 @@ export default function Home() {
           </Link>
         </div>
 
-        <Card className="mb-8">
+        <Card className="mb-8" data-testid="section-tracks">
           <CardContent className="p-4">
-            <h2 className="font-semibold mb-3 text-center">Conference Tracks</h2>
+            <h2 className="font-semibold mb-3 text-center" data-testid="heading-tracks">Conference Tracks</h2>
             <div className="flex flex-wrap gap-2 justify-center">
               {tracks.map((track) => (
-                <div 
+                <Badge 
                   key={track.name} 
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted"
+                  variant="secondary"
+                  className="gap-2"
                   data-testid={`badge-track-${track.name.toLowerCase().replace(/\s+/g, '-')}`}
                 >
-                  <div className={`w-2.5 h-2.5 rounded-full ${track.color}`} />
-                  <span className="text-xs font-medium">{track.name}</span>
-                </div>
+                  <span className={`w-2 h-2 rounded-full ${track.color}`} />
+                  <span data-testid={`text-track-${track.name.toLowerCase().replace(/\s+/g, '-')}`}>{track.name}</span>
+                </Badge>
               ))}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="mb-8">
+        <Card className="mb-8" data-testid="section-about">
           <CardContent className="p-4">
-            <h2 className="font-semibold mb-2">About E3 Conference</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <h2 className="font-semibold mb-2" data-testid="heading-about">About E3 Conference</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-about-description">
               The NHG Health E3 Conference brings together healthcare educators, 
               researchers, and innovators from across Singapore's healthcare ecosystem. 
               This annual event focuses on advancing healthcare education through 

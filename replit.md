@@ -3,13 +3,23 @@
 ## Overview
 A mobile-first web application for attendees of the NHG Health E3 Conference 2026 (April 15-16) at the Centre for Healthcare Innovation (CHI). The app helps conference-goers navigate sessions, filter by tracks, save favorites, and view venue information.
 
+## Color Theme
+Based on the E3 logo with vibrant colors:
+- Primary: Orange (hsl 24 95% 55%) - buttons, links, highlights
+- Accent: Cyan (hsl 190 90% 45%) - secondary accents
+- Chart colors: Orange, Cyan, Purple, Pink, Teal
+- Dark mode: Navy/dark blue backgrounds
+
 ## Project Structure
 ```
+├── attached_assets/        # Conference assets
+│   ├── e3_logo.png        # Main E3 logo
+│   └── e3_banner.png      # Header banner
 ├── client/                 # Frontend React application
 │   ├── src/
 │   │   ├── components/     # Reusable UI components
 │   │   │   ├── DaySelector.tsx    # Day 1/Day 2 toggle
-│   │   │   ├── Header.tsx         # Navigation header
+│   │   │   ├── Header.tsx         # Navigation header with E3 banner
 │   │   │   ├── SessionCard.tsx    # Session list item
 │   │   │   ├── SessionDetail.tsx  # Full session modal
 │   │   │   ├── ThemeToggle.tsx    # Light/dark mode toggle
@@ -18,6 +28,7 @@ A mobile-first web application for attendees of the NHG Health E3 Conference 202
 │   │   │   ├── useFavorites.tsx   # Favorites management (localStorage)
 │   │   │   └── useTheme.tsx       # Theme management
 │   │   ├── pages/          # Page components
+│   │   │   ├── Home.tsx           # Landing page with E3 branding
 │   │   │   ├── Schedule.tsx       # Main schedule view
 │   │   │   ├── Favorites.tsx      # Saved sessions view
 │   │   │   └── Venues.tsx         # Venue information
