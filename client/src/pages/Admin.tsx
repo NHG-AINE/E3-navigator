@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, Copy } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -91,6 +91,47 @@ export default function Admin() {
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
+  const qrRef = useRef<SVGSVGElement>(null);
+
+  const copyQrCodeToClipboard = async () => {
+    if (!qrRef.current) return;
+    
+    try {
+      const svgElement = qrRef.current;
+      const svgData = new XMLSerializer().serializeToString(svgElement);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      
+      img.onload = async () => {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx?.drawImage(img, 0, 0);
+        URL.revokeObjectURL(url);
+        
+        canvas.toBlob(async (blob) => {
+          if (blob) {
+            try {
+              await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+              ]);
+              toast({ title: "QR code copied to clipboard" });
+            } catch {
+              toast({ title: "Failed to copy - try right-click to save image", variant: "destructive" });
+            }
+          }
+        }, 'image/png');
+      };
+      
+      img.src = url;
+    } catch {
+      toast({ title: "Failed to copy QR code", variant: "destructive" });
+    }
+  };
+
   const [newCapacity, setNewCapacity] = useState<number>(50);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -828,17 +869,26 @@ export default function Admin() {
           <div className="flex flex-col items-center gap-4 py-4">
             {qrSessionId && (
               <QRCodeSVG
+                ref={qrRef}
                 value={`${baseUrl}/checkin/${qrSessionId}`}
                 size={256}
                 level="H"
                 includeMargin
-                className="rounded-lg"
+                className="rounded-lg bg-white"
               />
             )}
             <p className="text-sm text-muted-foreground text-center">
               Attendees can scan this QR code to check in to the session.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 justify-center">
+              <Button
+                variant="outline"
+                onClick={copyQrCodeToClipboard}
+                data-testid="button-copy-qr"
+              >
+                <Copy className="w-4 h-4 mr-2" />
+                Copy QR Code
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => {
