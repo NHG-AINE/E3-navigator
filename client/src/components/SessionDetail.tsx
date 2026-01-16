@@ -324,7 +324,7 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
       </div>
 
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-        <DialogContent className="sm:max-w-md z-[300]">
+        <DialogContent className="sm:max-w-md z-[300] border-2 border-primary/20 bg-card shadow-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MessageSquare className="w-5 h-5" />
