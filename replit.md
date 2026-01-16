@@ -49,11 +49,27 @@ Based on the E3 logo with vibrant colors:
 3. **Favorites** - Save sessions to personal schedule (stored in localStorage)
 4. **Venue Guide** - View venue locations and navigation tips
 5. **Dark Mode** - Toggle between light and dark themes
+6. **Self Check-In** - Attendees scan QR codes to check in to sessions
+7. **Admin Dashboard** - Admin panel for capacity management and attendance tracking
+
+## Check-In System
+- **QR Code Check-In**: Each session has a QR code that attendees scan to check in
+- **Capacity Tracking**: Real-time tracking of session attendance with max capacity limits
+- **Admin Dashboard** (/admin): Protected admin panel with:
+  - Overview stats (total attendees, check-ins, occupancy)
+  - Session capacity management with QR code generation
+  - Attendee list view
+  - Per-session check-in viewer
+- **Admin Access**: Set ADMIN_EMAILS env var with comma-separated list of allowed admin emails
+  - If not set, any authenticated user can access admin (for development)
+  - Example: ADMIN_EMAILS=admin@example.com,manager@example.com
 
 ## Tech Stack
 - **Frontend**: React, TypeScript, Tailwind CSS, shadcn/ui, wouter
-- **Backend**: Express.js with in-memory storage
+- **Backend**: Express.js with PostgreSQL database
+- **Auth**: Replit Auth (OpenID Connect)
 - **State**: React Query, localStorage for favorites
+- **Database**: PostgreSQL with Drizzle ORM
 
 ## Conference Data
 - **Days**: April 15-16, 2026

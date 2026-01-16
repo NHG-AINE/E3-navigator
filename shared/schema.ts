@@ -1,4 +1,60 @@
 import { z } from "zod";
+import { pgTable, varchar, text, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+
+export * from "./models/auth";
+
+export const attendees = pgTable("attendees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").notNull().unique(),
+  name: varchar("name").notNull(),
+  organization: varchar("organization"),
+  registrationId: varchar("registration_id").unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const checkIns = pgTable("check_ins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  attendeeId: varchar("attendee_id").notNull().references(() => attendees.id),
+  sessionId: varchar("session_id").notNull(),
+  checkedInAt: timestamp("checked_in_at").defaultNow(),
+  checkedOutAt: timestamp("checked_out_at"),
+}, (table) => [
+  index("idx_check_ins_session").on(table.sessionId),
+  index("idx_check_ins_attendee").on(table.attendeeId),
+]);
+
+export const sessionCapacity = pgTable("session_capacity", {
+  sessionId: varchar("session_id").primaryKey(),
+  maxCapacity: integer("max_capacity").notNull().default(50),
+  currentCount: integer("current_count").notNull().default(0),
+});
+
+export const insertAttendeeSchema = createInsertSchema(attendees).omit({ id: true, createdAt: true });
+export const insertCheckInSchema = createInsertSchema(checkIns).omit({ id: true, checkedInAt: true, checkedOutAt: true });
+export const insertSessionCapacitySchema = createInsertSchema(sessionCapacity);
+
+export const checkInRequestSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  name: z.string().min(1, "Name is required"),
+  organization: z.string().optional(),
+  sessionId: z.string().min(1, "Session ID is required"),
+});
+
+export const checkOutRequestSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  sessionId: z.string().min(1, "Session ID is required"),
+});
+
+export type CheckInRequest = z.infer<typeof checkInRequestSchema>;
+export type CheckOutRequest = z.infer<typeof checkOutRequestSchema>;
+
+export type Attendee = typeof attendees.$inferSelect;
+export type InsertAttendee = z.infer<typeof insertAttendeeSchema>;
+export type CheckIn = typeof checkIns.$inferSelect;
+export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
+export type SessionCapacity = typeof sessionCapacity.$inferSelect;
 
 export const trackSchema = z.object({
   id: z.string(),

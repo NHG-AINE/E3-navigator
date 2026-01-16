@@ -1,0 +1,489 @@
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { sessions, tracks, venues } from "@shared/conferenceData";
+import { formatTimeRange } from "@/lib/utils";
+import { apiRequest } from "@/lib/queryClient";
+import e3Logo from "@assets/e3_logo.png";
+
+interface AdminStats {
+  totalAttendees: number;
+  totalCheckIns: number;
+  totalSessions: number;
+  averageOccupancy: number;
+}
+
+interface CapacityItem {
+  sessionId: string;
+  maxCapacity: number;
+  currentCount: number;
+  sessionTitle?: string;
+  sessionDay?: number;
+  startTime?: string;
+}
+
+interface AttendeeItem {
+  id: string;
+  email: string;
+  name: string;
+  organization?: string;
+  createdAt?: string;
+}
+
+interface CheckInItem {
+  checkIn: {
+    id: string;
+    checkedInAt: string;
+    checkedOutAt?: string;
+  };
+  attendee: AttendeeItem;
+}
+
+export default function Admin() {
+  const { user, isLoading: authLoading, isAuthenticated, logout } = useAuth();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedSession, setSelectedSession] = useState<string | null>(null);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [qrSessionId, setQrSessionId] = useState<string | null>(null);
+  const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
+  const [newCapacity, setNewCapacity] = useState<number>(50);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      window.location.href = "/api/login";
+    }
+  }, [authLoading, isAuthenticated]);
+
+  const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
+    queryKey: ["/api/admin/stats"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: capacityData, isLoading: capacityLoading, refetch: refetchCapacity } = useQuery<CapacityItem[]>({
+    queryKey: ["/api/admin/capacity"],
+    enabled: isAuthenticated,
+    refetchInterval: 10000,
+  });
+
+  const { data: attendeesData, isLoading: attendeesLoading } = useQuery<AttendeeItem[]>({
+    queryKey: ["/api/admin/attendees"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: checkInsData, isLoading: checkInsLoading } = useQuery<CheckInItem[]>({
+    queryKey: ["/api/admin/sessions", selectedSession, "checkins"],
+    queryFn: async () => {
+      if (!selectedSession) return [];
+      const res = await fetch(`/api/admin/sessions/${selectedSession}/checkins`, { credentials: "include" });
+      return res.json();
+    },
+    enabled: !!selectedSession && isAuthenticated,
+  });
+
+  const updateCapacityMutation = useMutation({
+    mutationFn: async ({ sessionId, maxCapacity }: { sessionId: string; maxCapacity: number }) => {
+      const res = await apiRequest("PUT", `/api/admin/capacity/${sessionId}`, { maxCapacity });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Capacity updated" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
+      setCapacityEditing(null);
+    },
+    onError: () => {
+      toast({ title: "Failed to update capacity", variant: "destructive" });
+    },
+  });
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  const nonBreakSessions = sessions.filter(s => !s.isBreak);
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+  const getCapacityForSession = (sessionId: string) => {
+    if (!capacityData) return { currentCount: 0, maxCapacity: 50 };
+    const cap = capacityData.find((c: any) => c.sessionId === sessionId);
+    return cap || { currentCount: 0, maxCapacity: 50 };
+  };
+
+  const showQrCode = (sessionId: string) => {
+    setQrSessionId(sessionId);
+    setQrDialogOpen(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="bg-card border-b sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img src={e3Logo} alt="E3 Logo" className="h-10 w-auto" />
+            <div>
+              <h1 className="font-bold text-lg">Admin Dashboard</h1>
+              <p className="text-sm text-muted-foreground">NHG Health E3 Conference</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground hidden sm:block">
+              {user?.firstName} {user?.lastName}
+            </span>
+            <Button variant="outline" size="sm" onClick={() => logout()} data-testid="button-logout">
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/10 rounded-lg">
+                  <Users className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Attendees</p>
+                  <p className="text-2xl font-bold" data-testid="text-total-attendees">
+                    {statsLoading ? "-" : stats?.totalAttendees || 0}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-green-500/10 rounded-lg">
+                  <CheckCircle className="w-5 h-5 text-green-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Check-ins</p>
+                  <p className="text-2xl font-bold" data-testid="text-total-checkins">
+                    {statsLoading ? "-" : stats?.totalCheckIns || 0}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-cyan-500/10 rounded-lg">
+                  <Calendar className="w-5 h-5 text-cyan-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Sessions</p>
+                  <p className="text-2xl font-bold" data-testid="text-total-sessions">
+                    {statsLoading ? "-" : stats?.totalSessions || 0}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-orange-500/10 rounded-lg">
+                  <BarChart3 className="w-5 h-5 text-orange-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Avg Occupancy</p>
+                  <p className="text-2xl font-bold" data-testid="text-avg-occupancy">
+                    {statsLoading ? "-" : `${stats?.averageOccupancy || 0}%`}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="sessions" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="sessions" data-testid="tab-sessions">Sessions & QR Codes</TabsTrigger>
+            <TabsTrigger value="attendees" data-testid="tab-attendees">Attendees</TabsTrigger>
+            <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="sessions" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Session Capacity & QR Codes</h2>
+              <Button variant="outline" size="sm" onClick={() => refetchCapacity()} data-testid="button-refresh">
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Refresh
+              </Button>
+            </div>
+            
+            {[1, 2].map(day => (
+              <div key={day} className="space-y-3">
+                <h3 className="font-medium text-muted-foreground">Day {day} - April {14 + day}, 2026</h3>
+                <div className="grid gap-3">
+                  {nonBreakSessions.filter(s => s.day === day).map(session => {
+                    const cap = getCapacityForSession(session.id);
+                    const percentage = cap.maxCapacity > 0 ? Math.round((cap.currentCount / cap.maxCapacity) * 100) : 0;
+                    const track = tracks.find(t => t.id === session.trackId);
+                    
+                    return (
+                      <Card key={session.id}>
+                        <CardContent className="p-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Badge variant="outline" className="text-xs">{track?.shortName}</Badge>
+                                <span className="text-sm text-muted-foreground">
+                                  {formatTimeRange(session.startTime, session.endTime)}
+                                </span>
+                              </div>
+                              <h4 className="font-medium line-clamp-1">{session.title}</h4>
+                              <div className="flex items-center gap-2 mt-2">
+                                <div className="flex-1 bg-muted rounded-full h-2 max-w-[200px]">
+                                  <div 
+                                    className={`h-2 rounded-full transition-all ${
+                                      percentage >= 90 ? 'bg-destructive' : percentage >= 70 ? 'bg-orange-500' : 'bg-green-500'
+                                    }`}
+                                    style={{ width: `${Math.min(percentage, 100)}%` }}
+                                  />
+                                </div>
+                                <span className="text-sm text-muted-foreground whitespace-nowrap">
+                                  {cap.currentCount} / {cap.maxCapacity}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {capacityEditing === session.id ? (
+                                <div className="flex items-center gap-2">
+                                  <Input
+                                    type="number"
+                                    value={newCapacity}
+                                    onChange={(e) => setNewCapacity(parseInt(e.target.value) || 50)}
+                                    className="w-20"
+                                    min={1}
+                                    data-testid={`input-capacity-${session.id}`}
+                                  />
+                                  <Button 
+                                    size="sm" 
+                                    onClick={() => updateCapacityMutation.mutate({ sessionId: session.id, maxCapacity: newCapacity })}
+                                    disabled={updateCapacityMutation.isPending}
+                                    data-testid={`button-save-capacity-${session.id}`}
+                                  >
+                                    Save
+                                  </Button>
+                                  <Button 
+                                    size="sm" 
+                                    variant="ghost" 
+                                    onClick={() => setCapacityEditing(null)}
+                                    data-testid={`button-cancel-capacity-${session.id}`}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              ) : (
+                                <>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    onClick={() => {
+                                      setCapacityEditing(session.id);
+                                      setNewCapacity(cap.maxCapacity);
+                                    }}
+                                    data-testid={`button-edit-capacity-${session.id}`}
+                                  >
+                                    <Settings className="w-4 h-4 mr-1" />
+                                    Capacity
+                                  </Button>
+                                  <Button 
+                                    variant="default" 
+                                    size="sm" 
+                                    onClick={() => showQrCode(session.id)}
+                                    data-testid={`button-qr-${session.id}`}
+                                  >
+                                    <QrCode className="w-4 h-4 mr-1" />
+                                    QR Code
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </TabsContent>
+
+          <TabsContent value="attendees" className="space-y-4">
+            <h2 className="text-lg font-semibold">Registered Attendees</h2>
+            {attendeesLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            ) : !attendeesData?.length ? (
+              <Card>
+                <CardContent className="p-6 text-center text-muted-foreground">
+                  No attendees registered yet. Attendees will appear here once they check in to a session.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-3">
+                {attendeesData.map((attendee: any) => (
+                  <Card key={attendee.id}>
+                    <CardContent className="p-4 flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                        <span className="text-primary font-medium">
+                          {attendee.name?.charAt(0)?.toUpperCase() || "?"}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium">{attendee.name}</p>
+                        <p className="text-sm text-muted-foreground">{attendee.email}</p>
+                      </div>
+                      {attendee.organization && (
+                        <Badge variant="secondary">{attendee.organization}</Badge>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="checkins" className="space-y-4">
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold">View Check-ins by Session</h2>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {nonBreakSessions.map(session => (
+                  <Button
+                    key={session.id}
+                    variant={selectedSession === session.id ? "default" : "outline"}
+                    className="justify-start h-auto py-2 px-3"
+                    onClick={() => setSelectedSession(session.id)}
+                    data-testid={`button-select-session-${session.id}`}
+                  >
+                    <div className="text-left">
+                      <p className="font-medium line-clamp-1">{session.title}</p>
+                      <p className="text-xs opacity-70">Day {session.day} - {session.startTime}</p>
+                    </div>
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {selectedSession && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {sessions.find(s => s.id === selectedSession)?.title}
+                  </CardTitle>
+                  <CardDescription>
+                    {checkInsLoading ? "Loading..." : `${checkInsData?.length || 0} check-ins`}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {checkInsLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    </div>
+                  ) : !checkInsData?.length ? (
+                    <p className="text-muted-foreground text-center py-8">No check-ins yet for this session.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {checkInsData.map((item: any) => (
+                        <div key={item.checkIn.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-sm text-primary font-medium">
+                              {item.attendee.name?.charAt(0)?.toUpperCase() || "?"}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm">{item.attendee.name}</p>
+                            <p className="text-xs text-muted-foreground">{item.attendee.email}</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="w-3 h-3" />
+                              {new Date(item.checkIn.checkedInAt).toLocaleTimeString()}
+                            </div>
+                            {item.checkIn.checkedOutAt ? (
+                              <Badge variant="secondary" className="text-xs">Checked out</Badge>
+                            ) : (
+                              <Badge variant="default" className="text-xs bg-green-500">Active</Badge>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Session QR Code</DialogTitle>
+            <DialogDescription>
+              {qrSessionId && sessions.find(s => s.id === qrSessionId)?.title}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-4">
+            {qrSessionId && (
+              <QRCodeSVG
+                value={`${baseUrl}/checkin/${qrSessionId}`}
+                size={256}
+                level="H"
+                includeMargin
+                className="rounded-lg"
+              />
+            )}
+            <p className="text-sm text-muted-foreground text-center">
+              Attendees can scan this QR code to check in to the session.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const url = `${baseUrl}/checkin/${qrSessionId}`;
+                  navigator.clipboard.writeText(url);
+                  toast({ title: "Link copied to clipboard" });
+                }}
+                data-testid="button-copy-link"
+              >
+                Copy Link
+              </Button>
+              <Button onClick={() => setQrDialogOpen(false)} data-testid="button-close-qr">
+                Close
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,11 +1,32 @@
-import type { Express } from "express";
+import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { db, pool } from "./db";
+import { attendees, checkIns, sessionCapacity, checkInRequestSchema, checkOutRequestSchema } from "@shared/schema";
+import { eq, sql, and, desc } from "drizzle-orm";
+import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conferenceData";
+
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
+
+const isAdmin: RequestHandler = (req, res, next) => {
+  const user = req.user as any;
+  if (!req.isAuthenticated() || !user?.claims?.email) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  const email = user.claims.email.toLowerCase();
+  if (ADMIN_EMAILS.length > 0 && !ADMIN_EMAILS.includes(email)) {
+    return res.status(403).json({ message: "Forbidden: Admin access required" });
+  }
+  next();
+};
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  await setupAuth(app);
+  registerAuthRoutes(app);
   // Get all sessions
   app.get("/api/sessions", async (req, res) => {
     const { day, track } = req.query;
@@ -60,6 +81,250 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Venue not found" });
     }
     res.json(venue);
+  });
+
+  // Check-in: Register or get attendee and check in to session
+  app.post("/api/checkin", async (req, res) => {
+    try {
+      const parsed = checkInRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { email, name, organization, sessionId } = parsed.data;
+
+      // Verify session exists
+      const session = conferenceSessionsData.find(s => s.id === sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      // Get or create attendee
+      let [attendee] = await db.select().from(attendees).where(eq(attendees.email, email));
+      
+      if (!attendee) {
+        [attendee] = await db.insert(attendees).values({
+          email,
+          name,
+          organization: organization || null,
+        }).returning();
+      }
+
+      // Check if already checked in
+      const [existingCheckIn] = await db.select().from(checkIns)
+        .where(and(
+          eq(checkIns.attendeeId, attendee.id),
+          eq(checkIns.sessionId, sessionId)
+        ));
+
+      if (existingCheckIn && !existingCheckIn.checkedOutAt) {
+        return res.status(400).json({ message: "Already checked in to this session" });
+      }
+
+      // Atomic capacity check and increment using raw SQL
+      const capacityResult = await pool.query(`
+        INSERT INTO session_capacity (session_id, max_capacity, current_count)
+        VALUES ($1, 50, 1)
+        ON CONFLICT (session_id) DO UPDATE
+        SET current_count = session_capacity.current_count + 1
+        WHERE session_capacity.current_count < session_capacity.max_capacity
+        RETURNING session_id, max_capacity, current_count
+      `, [sessionId]);
+
+      if (capacityResult.rowCount === 0) {
+        return res.status(400).json({ message: "Session is at full capacity" });
+      }
+
+      // Create check-in
+      const [checkIn] = await db.insert(checkIns).values({
+        attendeeId: attendee.id,
+        sessionId,
+      }).returning();
+
+      res.json({ 
+        success: true, 
+        checkIn, 
+        attendee,
+        session: {
+          title: session.title,
+          startTime: session.startTime,
+          endTime: session.endTime,
+        }
+      });
+    } catch (error) {
+      console.error("Check-in error:", error);
+      res.status(500).json({ message: "Failed to check in" });
+    }
+  });
+
+  // Check-out from session
+  app.post("/api/checkout", async (req, res) => {
+    try {
+      const parsed = checkOutRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { email, sessionId } = parsed.data;
+
+      const [attendee] = await db.select().from(attendees).where(eq(attendees.email, email));
+      
+      if (!attendee) {
+        return res.status(404).json({ message: "Attendee not found" });
+      }
+
+      const [checkIn] = await db.select().from(checkIns)
+        .where(and(
+          eq(checkIns.attendeeId, attendee.id),
+          eq(checkIns.sessionId, sessionId),
+          sql`${checkIns.checkedOutAt} IS NULL`
+        ));
+
+      if (!checkIn) {
+        return res.status(400).json({ message: "No active check-in found for this session" });
+      }
+
+      await db.update(checkIns)
+        .set({ checkedOutAt: new Date() })
+        .where(eq(checkIns.id, checkIn.id));
+
+      // Update capacity
+      await db.update(sessionCapacity)
+        .set({ currentCount: sql`GREATEST(${sessionCapacity.currentCount} - 1, 0)` })
+        .where(eq(sessionCapacity.sessionId, sessionId));
+
+      res.json({ success: true, message: "Checked out successfully" });
+    } catch (error) {
+      console.error("Check-out error:", error);
+      res.status(500).json({ message: "Failed to check out" });
+    }
+  });
+
+  // Admin: Get all check-ins for a session
+  app.get("/api/admin/sessions/:sessionId/checkins", isAdmin, async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      
+      const checkInsWithAttendees = await db
+        .select({
+          checkIn: checkIns,
+          attendee: attendees,
+        })
+        .from(checkIns)
+        .innerJoin(attendees, eq(checkIns.attendeeId, attendees.id))
+        .where(eq(checkIns.sessionId, sessionId))
+        .orderBy(desc(checkIns.checkedInAt));
+
+      res.json(checkInsWithAttendees);
+    } catch (error) {
+      console.error("Error fetching check-ins:", error);
+      res.status(500).json({ message: "Failed to fetch check-ins" });
+    }
+  });
+
+  // Admin: Get session capacity stats
+  app.get("/api/admin/capacity", isAdmin, async (req, res) => {
+    try {
+      const capacityStats = await db.select().from(sessionCapacity);
+      
+      // Enrich with session details
+      const enriched = capacityStats.map(cap => {
+        const session = conferenceSessionsData.find(s => s.id === cap.sessionId);
+        return {
+          ...cap,
+          sessionTitle: session?.title || "Unknown",
+          sessionDay: session?.day || 0,
+          startTime: session?.startTime || "",
+        };
+      });
+
+      res.json(enriched);
+    } catch (error) {
+      console.error("Error fetching capacity:", error);
+      res.status(500).json({ message: "Failed to fetch capacity stats" });
+    }
+  });
+
+  // Admin: Update session capacity
+  app.put("/api/admin/capacity/:sessionId", isAdmin, async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { maxCapacity } = req.body;
+
+      if (typeof maxCapacity !== 'number' || maxCapacity < 1) {
+        return res.status(400).json({ message: "Invalid capacity" });
+      }
+
+      const [existing] = await db.select().from(sessionCapacity).where(eq(sessionCapacity.sessionId, sessionId));
+      
+      if (existing) {
+        await db.update(sessionCapacity)
+          .set({ maxCapacity })
+          .where(eq(sessionCapacity.sessionId, sessionId));
+      } else {
+        await db.insert(sessionCapacity).values({
+          sessionId,
+          maxCapacity,
+          currentCount: 0,
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating capacity:", error);
+      res.status(500).json({ message: "Failed to update capacity" });
+    }
+  });
+
+  // Admin: Get all attendees
+  app.get("/api/admin/attendees", isAdmin, async (req, res) => {
+    try {
+      const allAttendees = await db.select().from(attendees).orderBy(desc(attendees.createdAt));
+      res.json(allAttendees);
+    } catch (error) {
+      console.error("Error fetching attendees:", error);
+      res.status(500).json({ message: "Failed to fetch attendees" });
+    }
+  });
+
+  // Admin: Get dashboard stats
+  app.get("/api/admin/stats", isAdmin, async (req, res) => {
+    try {
+      const [attendeeCount] = await db.select({ count: sql<number>`count(*)` }).from(attendees);
+      const [checkInCount] = await db.select({ count: sql<number>`count(*)` }).from(checkIns);
+      const capacityStats = await db.select().from(sessionCapacity);
+      
+      const totalCapacity = capacityStats.reduce((sum, c) => sum + c.maxCapacity, 0);
+      const totalOccupied = capacityStats.reduce((sum, c) => sum + c.currentCount, 0);
+
+      res.json({
+        totalAttendees: Number(attendeeCount?.count || 0),
+        totalCheckIns: Number(checkInCount?.count || 0),
+        totalSessions: conferenceSessionsData.filter(s => !s.isBreak).length,
+        averageOccupancy: totalCapacity > 0 ? Math.round((totalOccupied / totalCapacity) * 100) : 0,
+      });
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Get capacity for a specific session (public)
+  app.get("/api/capacity/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const [capacity] = await db.select().from(sessionCapacity).where(eq(sessionCapacity.sessionId, sessionId));
+      
+      if (!capacity) {
+        res.json({ sessionId, maxCapacity: 50, currentCount: 0, available: 50 });
+      } else {
+        res.json({
+          ...capacity,
+          available: capacity.maxCapacity - capacity.currentCount,
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching capacity:", error);
+      res.status(500).json({ message: "Failed to fetch capacity" });
+    }
   });
 
   return httpServer;
