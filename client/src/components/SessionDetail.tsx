@@ -1,4 +1,4 @@
-import { Heart, Clock, MapPin, Users, AlertCircle, X, Building2, ChevronRight } from "lucide-react";
+import { Heart, Clock, MapPin, Users, AlertCircle, X, Building2, ChevronRight, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { useFavorites } from "@/hooks/useFavorites";
 import { formatTimeRange, formatDate, getTrackColorClasses, getTrackDotColor } from "@/lib/utils";
 import type { Session, Track, Venue } from "@shared/schema";
+import { useLocation } from "wouter";
 
 interface SessionDetailProps {
   session: Session;
@@ -16,9 +17,15 @@ interface SessionDetailProps {
 
 export function SessionDetail({ session, track, venue, onClose }: SessionDetailProps) {
   const { toggleFavorite, isFavorite } = useFavorites();
+  const [, setLocation] = useLocation();
   const favorite = isFavorite(session.id);
   const trackColors = getTrackColorClasses(track.color);
   const dotColor = getTrackDotColor(track.color);
+
+  const handleCheckIn = () => {
+    onClose();
+    setLocation(`/checkin/${session.id}`);
+  };
 
   const presenters = session.speakers.filter(s => s.role === 'presenter');
   const facilitators = session.speakers.filter(s => s.role === 'facilitator');
@@ -150,10 +157,21 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
           </div>
         </ScrollArea>
 
-        <div className="p-4 border-t border-border">
+        <div className="p-4 border-t border-border space-y-2">
+          {!session.isBreak && (
+            <Button
+              className="w-full"
+              variant="default"
+              onClick={handleCheckIn}
+              data-testid="button-check-in-session"
+            >
+              <QrCode className="w-5 h-5 mr-2" />
+              Check In to Session
+            </Button>
+          )}
           <Button
             className="w-full"
-            variant={favorite ? "secondary" : "default"}
+            variant={favorite ? "secondary" : session.isBreak ? "default" : "outline"}
             onClick={() => toggleFavorite(session.id)}
             data-testid="button-toggle-favorite"
           >
