@@ -31,9 +31,21 @@ export const sessionCapacity = pgTable("session_capacity", {
   currentCount: integer("current_count").notNull().default(0),
 });
 
+export const sessionFeedback = pgTable("session_feedback", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").notNull(),
+  speakerLabel: varchar("speaker_label"),
+  rating: integer("rating").notNull(),
+  comments: text("comments"),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+}, (table) => [
+  index("idx_feedback_session").on(table.sessionId),
+]);
+
 export const insertAttendeeSchema = createInsertSchema(attendees).omit({ id: true, createdAt: true });
 export const insertCheckInSchema = createInsertSchema(checkIns).omit({ id: true, checkedInAt: true, checkedOutAt: true });
 export const insertSessionCapacitySchema = createInsertSchema(sessionCapacity);
+export const insertFeedbackSchema = createInsertSchema(sessionFeedback).omit({ id: true, submittedAt: true });
 
 export const checkInRequestSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -47,14 +59,24 @@ export const checkOutRequestSchema = z.object({
   sessionId: z.string().min(1, "Session ID is required"),
 });
 
+export const feedbackRequestSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  speakerLabel: z.string().optional(),
+  rating: z.number().min(1).max(5),
+  comments: z.string().optional(),
+});
+
 export type CheckInRequest = z.infer<typeof checkInRequestSchema>;
 export type CheckOutRequest = z.infer<typeof checkOutRequestSchema>;
+export type FeedbackRequest = z.infer<typeof feedbackRequestSchema>;
 
 export type Attendee = typeof attendees.$inferSelect;
 export type InsertAttendee = z.infer<typeof insertAttendeeSchema>;
 export type CheckIn = typeof checkIns.$inferSelect;
 export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
 export type SessionCapacity = typeof sessionCapacity.$inferSelect;
+export type SessionFeedback = typeof sessionFeedback.$inferSelect;
+export type InsertFeedback = z.infer<typeof insertFeedbackSchema>;
 
 export const trackSchema = z.object({
   id: z.string(),
