@@ -168,6 +168,14 @@ export default function CheckIn() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="bg-card border-b p-4">
         <div className="max-w-md mx-auto flex items-center gap-3">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => setLocation("/schedule")}
+            data-testid="button-back"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
           <img src={e3Logo} alt="E3 Logo" className="h-10 w-auto" />
           <div>
             <h1 className="font-bold text-lg">Session Check-In</h1>
