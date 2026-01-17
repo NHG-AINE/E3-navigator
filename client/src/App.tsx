@@ -44,7 +44,7 @@ function AppContent() {
         >
           vibe coded
         </a>{" "}
-        in 10 minutes by{" "}
+        by{" "}
         <span className="font-medium text-primary">AINE (AI-eNabled Education)</span>, Group Clinical Education, NHG Health
       </p>
     </footer>
