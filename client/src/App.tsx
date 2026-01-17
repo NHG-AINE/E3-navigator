@@ -35,7 +35,7 @@ function AppContent() {
   const stickyFooter = (
     <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
       <p className="text-xs text-center text-muted-foreground">
-        This site, feedback and attendance tracking system was{" "}
+        This site, feedback, attendance tracking, and Q&A system was{" "}
         <a 
           href="https://www.dropbox.com/scl/fo/7jhaqro3o84p802iyoelb/ABtxwgUe14iI71Ie43x3_Lk?rlkey=12xms9mau6k69m69nha4bvhf5&st=mkjc1w0u&dl=0" 
           target="_blank" 
