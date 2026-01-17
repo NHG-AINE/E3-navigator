@@ -225,7 +225,7 @@ export default function Admin() {
   const { data: allQuestionsData } = useQuery<any[]>({
     queryKey: ["/api/admin/questions"],
     enabled: isAuthenticated,
-    refetchInterval: 10000,
+    refetchInterval: 3000,
   });
 
   const toggleAnsweredMutation = useMutation({
@@ -260,7 +260,8 @@ export default function Admin() {
       const res = await apiRequest("PATCH", `/api/admin/questions/${id}/focus`, { isFocused });
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      toast({ title: variables.isFocused ? "Question is now in focus" : "Question unfocused" });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
     },
     onError: () => {
