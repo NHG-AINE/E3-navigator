@@ -255,6 +255,77 @@ export default function Admin() {
     },
   });
 
+  const focusQuestionMutation = useMutation({
+    mutationFn: async ({ id, isFocused }: { id: string; isFocused: boolean }) => {
+      const res = await apiRequest("PATCH", `/api/admin/questions/${id}/focus`, { isFocused });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to focus question", variant: "destructive" });
+    },
+  });
+
+  const [qaQrDialogOpen, setQaQrDialogOpen] = useState(false);
+  const [qaQrSessionId, setQaQrSessionId] = useState<string | null>(null);
+  const qaQrRef = useRef<SVGSVGElement>(null);
+
+  const copyQaQrCodeToClipboard = async () => {
+    if (!qaQrRef.current) return;
+    
+    try {
+      const svgElement = qaQrRef.current;
+      const svgData = new XMLSerializer().serializeToString(svgElement);
+      
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        toast({ title: "Failed to copy QR code", variant: "destructive" });
+        return;
+      }
+      
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const img = new Image();
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      
+      img.onload = async () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        
+        try {
+          const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(resolve, 'image/png');
+          });
+          
+          if (blob) {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob })
+            ]);
+            toast({ title: "QR code copied to clipboard" });
+          }
+        } catch {
+          const link = document.createElement('a');
+          link.download = `qa-qr-${qaQrSessionId}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          toast({ title: "QR code downloaded" });
+        }
+      };
+      
+      img.src = url;
+    } catch {
+      toast({ title: "Failed to copy QR code", variant: "destructive" });
+    }
+  };
+
   const updateCapacityMutation = useMutation({
     mutationFn: async ({ sessionId, maxCapacity }: { sessionId: string; maxCapacity: number }) => {
       const res = await apiRequest("PUT", `/api/admin/capacity/${sessionId}`, { maxCapacity });
@@ -813,14 +884,35 @@ export default function Admin() {
                                 {questionsForSession.length} question{questionsForSession.length !== 1 ? 's' : ''}
                               </p>
                             </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedQaSession(selectedQaSession === session.id ? null : session.id)}
-                              data-testid={`button-view-questions-${session.id}`}
-                            >
-                              {selectedQaSession === session.id ? 'Hide' : 'View'} Questions
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedQaSession(selectedQaSession === session.id ? null : session.id)}
+                                data-testid={`button-view-questions-${session.id}`}
+                              >
+                                <MessageSquare className="w-4 h-4 mr-1" />
+                                {selectedQaSession === session.id ? 'Hide' : 'View'}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => window.open(`/qa-display/${session.id}`, '_blank')}
+                                data-testid={`button-qa-display-${session.id}`}
+                              >
+                                <BarChart3 className="w-4 h-4 mr-1" />
+                                Display
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => { setQaQrSessionId(session.id); setQaQrDialogOpen(true); }}
+                                data-testid={`button-qa-qr-${session.id}`}
+                              >
+                                <QrCode className="w-4 h-4 mr-1" />
+                                QR
+                              </Button>
+                            </div>
                           </div>
 
                           {selectedQaSession === session.id && (
@@ -833,7 +925,13 @@ export default function Admin() {
                                   .map((q: any) => (
                                   <div
                                     key={q.id}
-                                    className={`p-3 rounded-lg border ${q.isAnswered ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800' : 'bg-muted/50 border-transparent'}`}
+                                    className={`p-3 rounded-lg border ${
+                                      q.isFocused 
+                                        ? 'bg-orange-50 dark:bg-orange-950/30 border-orange-400 dark:border-orange-600 ring-2 ring-orange-400' 
+                                        : q.isAnswered 
+                                          ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800' 
+                                          : 'bg-muted/50 border-transparent'
+                                    }`}
                                   >
                                     <div className="flex gap-3">
                                       <div className="text-center min-w-[40px]">
@@ -841,11 +939,26 @@ export default function Admin() {
                                         <p className="text-xs text-muted-foreground">votes</p>
                                       </div>
                                       <div className="flex-1">
-                                        <p className="text-sm">{q.questionText}</p>
+                                        <div className="flex items-start justify-between gap-2">
+                                          <p className="text-sm flex-1">{q.questionText}</p>
+                                          {q.isFocused && (
+                                            <Badge className="bg-orange-500 text-white text-xs shrink-0">In Focus</Badge>
+                                          )}
+                                        </div>
                                         {q.authorName && (
                                           <p className="text-xs text-muted-foreground mt-1">— {q.authorName}</p>
                                         )}
-                                        <div className="flex items-center gap-2 mt-2">
+                                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                                          <Button
+                                            size="sm"
+                                            variant={q.isFocused ? "default" : "outline"}
+                                            className={q.isFocused ? "bg-orange-500 hover:bg-orange-600" : ""}
+                                            onClick={() => focusQuestionMutation.mutate({ id: q.id, isFocused: !q.isFocused })}
+                                            disabled={focusQuestionMutation.isPending}
+                                            data-testid={`button-focus-question-${q.id}`}
+                                          >
+                                            {q.isFocused ? 'Unfocus' : 'Focus'}
+                                          </Button>
                                           <Button
                                             size="sm"
                                             variant={q.isAnswered ? "secondary" : "outline"}
@@ -853,7 +966,7 @@ export default function Admin() {
                                             disabled={toggleAnsweredMutation.isPending}
                                             data-testid={`button-toggle-answered-${q.id}`}
                                           >
-                                            {q.isAnswered ? 'Answered' : 'Mark as Answered'}
+                                            {q.isAnswered ? 'Answered' : 'Mark Answered'}
                                           </Button>
                                           <Button
                                             size="sm"
@@ -880,6 +993,43 @@ export default function Admin() {
                 </div>
               ))}
             </div>
+
+            <Dialog open={qaQrDialogOpen} onOpenChange={setQaQrDialogOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <QrCode className="w-5 h-5" />
+                    Q&A QR Code
+                  </DialogTitle>
+                  <DialogDescription>
+                    {qaQrSessionId && sessions.find(s => s.id === qaQrSessionId)?.title}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-col items-center gap-4">
+                  <div className="p-4 bg-white rounded-lg">
+                    <QRCodeSVG
+                      ref={qaQrRef}
+                      value={`${window.location.origin}/schedule?session=${qaQrSessionId}&qa=true`}
+                      size={240}
+                      level="H"
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground text-center">
+                    Attendees can scan this QR code to submit questions for this session
+                  </p>
+                  <div className="flex gap-2">
+                    <Button onClick={copyQaQrCodeToClipboard} data-testid="button-copy-qa-qr">
+                      <Copy className="w-4 h-4 mr-2" />
+                      Copy QR Code
+                    </Button>
+                    <Button variant="outline" onClick={() => window.open(`/qa-display/${qaQrSessionId}`, '_blank')}>
+                      <BarChart3 className="w-4 h-4 mr-2" />
+                      Open Display
+                    </Button>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">

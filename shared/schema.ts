@@ -49,6 +49,7 @@ export const sessionQuestions = pgTable("session_questions", {
   authorName: varchar("author_name"),
   votes: integer("votes").notNull().default(0),
   isAnswered: boolean("is_answered").notNull().default(false),
+  isFocused: boolean("is_focused").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_questions_session").on(table.sessionId),

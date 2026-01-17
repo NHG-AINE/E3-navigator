@@ -12,6 +12,7 @@ import Favorites from "@/pages/Favorites";
 import Venues from "@/pages/Venues";
 import CheckIn from "@/pages/CheckIn";
 import Admin from "@/pages/Admin";
+import QADisplay from "@/pages/QADisplay";
 import NotFound from "@/pages/not-found";
 
 function MainRouter() {
@@ -29,6 +30,7 @@ function MainRouter() {
 function AppContent() {
   const [isCheckIn] = useRoute("/checkin/:sessionId");
   const [isAdmin] = useRoute("/admin");
+  const [isQADisplay] = useRoute("/qa-display/:sessionId");
 
   const stickyFooter = (
     <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
@@ -64,6 +66,10 @@ function AppContent() {
         {stickyFooter}
       </>
     );
+  }
+
+  if (isQADisplay) {
+    return <QADisplay />;
   }
 
   return (

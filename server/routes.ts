@@ -654,6 +654,38 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Focus/unfocus a question
+  app.patch("/api/admin/questions/:id/focus", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isFocused } = req.body;
+
+      // If focusing, first unfocus all other questions in the same session
+      if (isFocused) {
+        const question = await db.select().from(sessionQuestions).where(eq(sessionQuestions.id, id)).limit(1);
+        if (question.length > 0) {
+          await db.update(sessionQuestions)
+            .set({ isFocused: false })
+            .where(eq(sessionQuestions.sessionId, question[0].sessionId));
+        }
+      }
+
+      const [updated] = await db.update(sessionQuestions)
+        .set({ isFocused: Boolean(isFocused) })
+        .where(eq(sessionQuestions.id, id))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+
+      res.json({ success: true, question: updated });
+    } catch (error) {
+      console.error("Error focusing question:", error);
+      res.status(500).json({ message: "Failed to focus question" });
+    }
+  });
+
   // Admin: Get question counts for all sessions
   app.get("/api/admin/questions", isAdmin, async (req, res) => {
     try {
