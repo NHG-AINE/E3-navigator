@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, Copy } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -384,6 +384,34 @@ export default function Admin() {
     },
     onError: () => {
       toast({ title: "Failed to clear check-ins", variant: "destructive" });
+    },
+  });
+
+  const resetFeedbackMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/reset/feedback");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All feedback has been cleared" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feedback"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to clear feedback", variant: "destructive" });
+    },
+  });
+
+  const resetQuestionsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/admin/reset/questions");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All Q&A questions have been cleared" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to clear questions", variant: "destructive" });
     },
   });
 
@@ -1111,6 +1139,88 @@ export default function Admin() {
                           data-testid="button-confirm-reset-capacity"
                         >
                           {resetCapacityMutation.isPending ? "Resetting..." : "Reset Capacities"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Star className="w-4 h-4 text-yellow-500" />
+                    Reset Feedback
+                  </CardTitle>
+                  <CardDescription>
+                    Clear all session feedback and ratings submitted by attendees.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="outline" className="w-full" data-testid="button-reset-feedback">
+                        Clear All Feedback
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-yellow-500" />
+                          Clear All Feedback?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete all session feedback and ratings. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetFeedbackMutation.mutate()}
+                          data-testid="button-confirm-reset-feedback"
+                        >
+                          {resetFeedbackMutation.isPending ? "Clearing..." : "Clear Feedback"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-blue-500" />
+                    Reset Q&A
+                  </CardTitle>
+                  <CardDescription>
+                    Clear all questions and votes from all sessions.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="outline" className="w-full" data-testid="button-reset-questions">
+                        Clear All Questions
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-blue-500" />
+                          Clear All Questions?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete all Q&A questions and their votes from all sessions. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetQuestionsMutation.mutate()}
+                          data-testid="button-confirm-reset-questions"
+                        >
+                          {resetQuestionsMutation.isPending ? "Clearing..." : "Clear Questions"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>

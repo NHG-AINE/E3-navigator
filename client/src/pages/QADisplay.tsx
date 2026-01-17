@@ -139,14 +139,14 @@ export default function QADisplay() {
       </main>
 
       <div className="fixed bottom-20 left-6 z-50">
-        <div className="bg-white p-2 rounded-lg shadow-xl">
+        <div className="bg-white p-3 rounded-lg shadow-xl">
           <QRCodeSVG
             value={`${window.location.origin}/schedule?session=${sessionId}&qa=true`}
-            size={100}
+            size={160}
             level="H"
           />
         </div>
-        <p className="text-xs text-white/60 text-center mt-2 max-w-[100px]">
+        <p className="text-sm text-white/80 text-center mt-2 max-w-[160px] font-medium">
           Scan to ask a question
         </p>
       </div>

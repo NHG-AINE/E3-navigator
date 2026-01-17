@@ -367,6 +367,28 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Clear all feedback
+  app.delete("/api/admin/reset/feedback", isAdmin, async (req, res) => {
+    try {
+      await db.delete(sessionFeedback);
+      res.json({ success: true, message: "All feedback has been cleared" });
+    } catch (error) {
+      console.error("Error clearing feedback:", error);
+      res.status(500).json({ message: "Failed to clear feedback" });
+    }
+  });
+
+  // Admin: Clear all Q&A questions
+  app.delete("/api/admin/reset/questions", isAdmin, async (req, res) => {
+    try {
+      await db.delete(sessionQuestions);
+      res.json({ success: true, message: "All questions have been cleared" });
+    } catch (error) {
+      console.error("Error clearing questions:", error);
+      res.status(500).json({ message: "Failed to clear questions" });
+    }
+  });
+
   // Admin: Export check-ins to Excel
   app.get("/api/admin/export/checkins", isAdmin, async (req, res) => {
     try {
