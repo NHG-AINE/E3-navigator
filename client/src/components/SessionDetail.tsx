@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Heart, Clock, MapPin, Users, AlertCircle, X, Building2, ChevronRight, QrCode, Star, MessageSquare, Send, ThumbsUp, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ interface SessionDetailProps {
   track: Track;
   venue: Venue;
   onClose: () => void;
+  openQaOnLoad?: boolean;
 }
 
 function StarRating({ rating, onRatingChange }: { rating: number; onRatingChange: (rating: number) => void }) {
@@ -296,7 +297,7 @@ function FeedbackForm({ sessionId, speakerLabel, speakerName, onClose }: Feedbac
   );
 }
 
-export function SessionDetail({ session, track, venue, onClose }: SessionDetailProps) {
+export function SessionDetail({ session, track, venue, onClose, openQaOnLoad }: SessionDetailProps) {
   const { toggleFavorite, isFavorite } = useFavorites();
   const [, setLocation] = useLocation();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -304,6 +305,13 @@ export function SessionDetail({ session, track, venue, onClose }: SessionDetailP
   const favorite = isFavorite(session.id);
   const trackColors = getTrackColorClasses(track.color);
   const dotColor = getTrackDotColor(track.color);
+
+  // Auto-open Q&A dialog when navigating from QR code
+  useEffect(() => {
+    if (openQaOnLoad) {
+      setQaOpen(true);
+    }
+  }, [openQaOnLoad]);
 
   const handleCheckIn = () => {
     onClose();

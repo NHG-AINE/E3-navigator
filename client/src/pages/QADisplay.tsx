@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ThumbsUp, MessageCircle, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { QRCodeSVG } from "qrcode.react";
 import type { SessionQuestion, Session } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
@@ -135,10 +136,23 @@ export default function QADisplay() {
         )}
       </main>
 
+      <div className="fixed bottom-20 left-6 z-50">
+        <div className="bg-white p-2 rounded-lg shadow-xl">
+          <QRCodeSVG
+            value={`${window.location.origin}/schedule?session=${sessionId}&qa=true`}
+            size={100}
+            level="H"
+          />
+        </div>
+        <p className="text-xs text-white/60 text-center mt-2 max-w-[100px]">
+          Scan to ask a question
+        </p>
+      </div>
+
       <footer className="fixed bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm border-t border-white/10 py-3 px-6">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-white/40">
-            NHG Health E3 Conference 2026 | Centre for Healthcare Innovation
+          <p className="text-sm text-white/40 ml-32">
+            NHG Health E3 Conference 2026 | Group Clinical Education
           </p>
           <p className="text-sm text-cyan-400">
             Upvote questions you want answered!

@@ -111,8 +111,29 @@ export default function Schedule() {
   const [selectedTrack, setSelectedTrack] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [openQaOnLoad, setOpenQaOnLoad] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
   const timeSlotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  // Handle URL parameters for opening session with Q&A
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session');
+    const openQa = params.get('qa') === 'true';
+    
+    if (sessionId) {
+      const session = sessions.find(s => s.id === sessionId);
+      if (session) {
+        setSelectedDay(session.day);
+        setSelectedSession(session);
+        if (openQa) {
+          setOpenQaOnLoad(true);
+        }
+        // Clear the URL parameters
+        window.history.replaceState({}, '', '/schedule');
+      }
+    }
+  }, []);
 
   const { data: capacityData } = useQuery<CapacityMap>({
     queryKey: ['/api/capacity'],
@@ -249,7 +270,8 @@ export default function Schedule() {
           session={selectedSession}
           track={getTrack(selectedSession.trackId)}
           venue={getVenue(selectedSession.venueId)}
-          onClose={() => setSelectedSession(null)}
+          onClose={() => { setSelectedSession(null); setOpenQaOnLoad(false); }}
+          openQaOnLoad={openQaOnLoad}
         />
       )}
     </div>
