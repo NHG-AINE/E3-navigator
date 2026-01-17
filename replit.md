@@ -65,9 +65,9 @@ Based on the E3 logo with vibrant colors:
   - Session capacity management with QR code generation
   - Attendee list view
   - Per-session check-in viewer
-- **Admin Access**: Set ADMIN_EMAILS env var with comma-separated list of allowed admin emails
-  - If not set, any authenticated user can access admin (for development)
-  - Example: ADMIN_EMAILS=admin@example.com,manager@example.com
+- **Admin Access**: Password-based authentication using ADMIN_PASSWORD secret
+  - Supports multiple concurrent admin logins (localStorage-based per browser)
+  - Settings tab includes reset options for: check-ins, capacity, feedback, Q&A questions, and all data
 
 ## Tech Stack
 - **Frontend**: React, TypeScript, Tailwind CSS, shadcn/ui, wouter
