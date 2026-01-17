@@ -62,7 +62,7 @@ export default function QADisplay() {
               <span className="inline-block w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
               Current Question
             </div>
-            <Card className="bg-gradient-to-r from-orange-500/20 to-cyan-500/20 border-2 border-orange-400 p-8">
+            <Card className="bg-slate-800/80 border-2 border-orange-400 p-8">
               <p className="text-3xl font-medium leading-relaxed text-white">
                 {focusedQuestion.questionText}
               </p>
