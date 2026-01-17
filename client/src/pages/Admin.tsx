@@ -99,31 +99,56 @@ export default function Admin() {
     try {
       const svgElement = qrRef.current;
       const svgData = new XMLSerializer().serializeToString(svgElement);
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      const img = new Image();
       
+      // Create canvas with explicit size
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        toast({ title: "Failed to copy QR code", variant: "destructive" });
+        return;
+      }
+      
+      // Fill white background
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const img = new Image();
       const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(svgBlob);
       
       img.onload = async () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx?.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(url);
         
-        canvas.toBlob(async (blob) => {
+        try {
+          const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(resolve, 'image/png');
+          });
+          
           if (blob) {
-            try {
-              await navigator.clipboard.write([
-                new ClipboardItem({ 'image/png': blob })
-              ]);
-              toast({ title: "QR code copied to clipboard" });
-            } catch {
-              toast({ title: "Failed to copy - try right-click to save image", variant: "destructive" });
-            }
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob })
+            ]);
+            toast({ title: "QR code copied to clipboard" });
+          } else {
+            toast({ title: "Failed to generate image", variant: "destructive" });
           }
-        }, 'image/png');
+        } catch (err) {
+          // Fallback: download as file
+          const link = document.createElement('a');
+          link.download = `qr-code-${qrSessionId}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          toast({ title: "QR code downloaded (clipboard not supported)" });
+        }
+      };
+      
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        toast({ title: "Failed to load QR code", variant: "destructive" });
       };
       
       img.src = url;
