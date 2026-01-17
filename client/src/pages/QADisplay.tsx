@@ -83,11 +83,11 @@ export default function QADisplay() {
           <div className="text-sm uppercase tracking-wider text-white/60 mb-3">
             {focusedQuestion ? "Up Next" : "Questions"} ({otherQuestions.length})
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto h-full pb-4">
+          <div className="flex flex-wrap gap-4 overflow-y-auto h-full pb-4 content-start">
             {otherQuestions.map((question, index) => (
               <Card 
                 key={question.id} 
-                className={`bg-white/5 border-white/10 p-5 transition-all ${
+                className={`bg-white/5 border-white/10 p-5 transition-all w-[300px] flex-shrink-0 ${
                   index === 0 && !focusedQuestion ? 'border-cyan-400/50 bg-cyan-500/10' : ''
                 }`}
               >
@@ -107,7 +107,7 @@ export default function QADisplay() {
             ))}
 
             {otherQuestions.length === 0 && !focusedQuestion && (
-              <div className="col-span-full flex flex-col items-center justify-center py-20 text-white/40">
+              <div className="w-full flex flex-col items-center justify-center py-20 text-white/40">
                 <MessageCircle className="w-16 h-16 mb-4" />
                 <p className="text-xl">No questions yet</p>
                 <p className="text-lg mt-2">Scan the QR code to ask a question!</p>
