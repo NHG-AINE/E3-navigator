@@ -36,7 +36,7 @@ export default function QADisplay() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0a1628] via-[#102040] to-[#0a1628] text-white overflow-hidden">
-      <header className="p-6 flex items-center justify-between border-b border-white/10">
+      <header className="p-6 flex items-center justify-between bg-black/40 backdrop-blur-sm border-b border-white/20">
         <div className="flex items-center gap-4">
           <img src={e3Logo} alt="E3 Logo" className="h-16 w-auto" />
           <div>
@@ -151,7 +151,7 @@ export default function QADisplay() {
         </p>
       </div>
 
-      <footer className="fixed bottom-0 left-0 right-0 bg-black/50 backdrop-blur-sm border-t border-white/10 py-3 px-6">
+      <footer className="fixed bottom-0 left-0 right-0 bg-black/60 backdrop-blur-sm border-t border-white/20 py-3 px-6">
         <div className="flex items-center justify-between">
           <p className="text-sm text-white/40 ml-32">
             NHG Health E3 Conference 2026 | Group Clinical Education
