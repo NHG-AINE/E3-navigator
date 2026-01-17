@@ -48,7 +48,7 @@ export default function Home() {
 
   return (
     <div className="flex-1 overflow-auto">
-      <div className="relative w-full h-48 sm:h-64 overflow-hidden bg-gradient-to-r from-[hsl(220,35%,12%)] via-[hsl(280,70%,25%)] to-[hsl(220,35%,12%)]">
+      <div className="relative w-full h-56 sm:h-72 overflow-hidden bg-gradient-to-r from-[hsl(220,35%,12%)] via-[hsl(280,70%,25%)] to-[hsl(220,35%,12%)]">
         <img 
           src={e3BannerUrl} 
           alt="NHG Health E3 Conference Banner" 
@@ -57,9 +57,9 @@ export default function Home() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
       </div>
-      <div className="max-w-4xl mx-auto px-4 -mt-16 relative z-10">
+      <div className="max-w-4xl mx-auto px-4 -mt-24 sm:-mt-32 relative z-10">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-4 border-background shadow-xl mb-4">
+          <div className="w-48 h-48 sm:w-64 sm:h-64 md:w-72 md:h-72 rounded-3xl overflow-hidden border-4 border-background shadow-2xl mb-6 ring-4 ring-primary/20 ring-offset-4 ring-offset-background">
             <img 
               src={e3LogoUrl} 
               alt="E3 Logo" 
@@ -67,11 +67,10 @@ export default function Home() {
               data-testid="img-e3-logo"
             />
           </div>
-          <h1 className="text-2xl sm:text-4xl font-bold mb-2" data-testid="text-conference-title">E3</h1>
-          <p className="text-lg sm:text-xl text-primary font-semibold mb-1" data-testid="text-tagline">
+          <p className="text-xl sm:text-2xl text-primary font-bold mb-2" data-testid="text-tagline">
             Educate, Elevate, Evolve
           </p>
-          <p className="text-muted-foreground" data-testid="text-dates">
+          <p className="text-muted-foreground text-sm sm:text-base" data-testid="text-dates">
             15-16 April 2026 | Centre for Healthcare Innovation
           </p>
         </div>
