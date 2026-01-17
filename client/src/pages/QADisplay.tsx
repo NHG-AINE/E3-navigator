@@ -24,8 +24,12 @@ export default function QADisplay() {
 
   const session = sessions.find(s => s.id === sessionId);
   const focusedQuestion = questions.find(q => q.isFocused);
-  const otherQuestions = questions.filter(q => !q.isFocused && !q.isAnswered);
-  const answeredQuestions = questions.filter(q => q.isAnswered && !q.isFocused);
+  const otherQuestions = questions
+    .filter(q => !q.isFocused && !q.isAnswered)
+    .sort((a, b) => b.votes - a.votes || new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
+  const answeredQuestions = questions
+    .filter(q => q.isAnswered && !q.isFocused)
+    .sort((a, b) => b.votes - a.votes);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0a1628] via-[#102040] to-[#0a1628] text-white overflow-hidden">
