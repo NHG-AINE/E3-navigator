@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db, pool } from "./db";
-import { attendees, checkIns, sessionCapacity, sessionFeedback, checkInRequestSchema, checkOutRequestSchema, feedbackRequestSchema } from "@shared/schema";
+import { attendees, checkIns, sessionCapacity, sessionFeedback, sessionQuestions, checkInRequestSchema, checkOutRequestSchema, feedbackRequestSchema, questionRequestSchema } from "@shared/schema";
 import { eq, sql, and, desc } from "drizzle-orm";
 import { sessions as conferenceSessionsData, tracks, venues } from "@shared/conferenceData";
 import ExcelJS from "exceljs";
@@ -418,6 +418,27 @@ export async function registerRoutes(
     }
   });
 
+  // Get capacity for all sessions (public - for live display)
+  app.get("/api/capacity", async (req, res) => {
+    try {
+      const capacityStats = await db.select().from(sessionCapacity);
+      const capacityMap: Record<string, { maxCapacity: number; currentCount: number; available: number }> = {};
+      
+      capacityStats.forEach(cap => {
+        capacityMap[cap.sessionId] = {
+          maxCapacity: cap.maxCapacity,
+          currentCount: cap.currentCount,
+          available: cap.maxCapacity - cap.currentCount,
+        };
+      });
+      
+      res.json(capacityMap);
+    } catch (error) {
+      console.error("Error fetching capacity:", error);
+      res.status(500).json({ message: "Failed to fetch capacity" });
+    }
+  });
+
   // Get capacity for a specific session (public)
   app.get("/api/capacity/:sessionId", async (req, res) => {
     try {
@@ -522,6 +543,125 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error exporting feedback:", error);
       res.status(500).json({ message: "Failed to export feedback" });
+    }
+  });
+
+  // Q&A: Get questions for a session (public)
+  app.get("/api/questions/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const questions = await db.select().from(sessionQuestions)
+        .where(eq(sessionQuestions.sessionId, sessionId))
+        .orderBy(desc(sessionQuestions.votes), desc(sessionQuestions.createdAt));
+      res.json(questions);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      res.status(500).json({ message: "Failed to fetch questions" });
+    }
+  });
+
+  // Q&A: Submit a question (public)
+  app.post("/api/questions", async (req, res) => {
+    try {
+      const parsed = questionRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid question data", errors: parsed.error.errors });
+      }
+
+      const { sessionId, questionText, authorName } = parsed.data;
+
+      const [newQuestion] = await db.insert(sessionQuestions).values({
+        sessionId,
+        questionText,
+        authorName: authorName || null,
+      }).returning();
+
+      res.json({ success: true, question: newQuestion });
+    } catch (error) {
+      console.error("Error submitting question:", error);
+      res.status(500).json({ message: "Failed to submit question" });
+    }
+  });
+
+  // Q&A: Upvote a question (public)
+  app.post("/api/questions/:id/vote", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const [updated] = await db.update(sessionQuestions)
+        .set({ votes: sql`${sessionQuestions.votes} + 1` })
+        .where(eq(sessionQuestions.id, id))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+
+      res.json({ success: true, question: updated });
+    } catch (error) {
+      console.error("Error upvoting question:", error);
+      res.status(500).json({ message: "Failed to upvote question" });
+    }
+  });
+
+  // Admin: Get all questions for a session
+  app.get("/api/admin/questions/:sessionId", isAdmin, async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const questions = await db.select().from(sessionQuestions)
+        .where(eq(sessionQuestions.sessionId, sessionId))
+        .orderBy(desc(sessionQuestions.votes), desc(sessionQuestions.createdAt));
+      res.json(questions);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      res.status(500).json({ message: "Failed to fetch questions" });
+    }
+  });
+
+  // Admin: Mark question as answered
+  app.patch("/api/admin/questions/:id/answered", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isAnswered } = req.body;
+
+      const [updated] = await db.update(sessionQuestions)
+        .set({ isAnswered: Boolean(isAnswered) })
+        .where(eq(sessionQuestions.id, id))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+
+      res.json({ success: true, question: updated });
+    } catch (error) {
+      console.error("Error updating question:", error);
+      res.status(500).json({ message: "Failed to update question" });
+    }
+  });
+
+  // Admin: Delete a question
+  app.delete("/api/admin/questions/:id", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      await db.delete(sessionQuestions).where(eq(sessionQuestions.id, id));
+
+      res.json({ success: true, message: "Question deleted" });
+    } catch (error) {
+      console.error("Error deleting question:", error);
+      res.status(500).json({ message: "Failed to delete question" });
+    }
+  });
+
+  // Admin: Get question counts for all sessions
+  app.get("/api/admin/questions", isAdmin, async (req, res) => {
+    try {
+      const allQuestions = await db.select().from(sessionQuestions).orderBy(desc(sessionQuestions.votes));
+      res.json(allQuestions);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      res.status(500).json({ message: "Failed to fetch questions" });
     }
   });
 

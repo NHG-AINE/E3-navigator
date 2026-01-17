@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
@@ -8,6 +9,8 @@ import { SessionCard } from "@/components/SessionCard";
 import { SessionDetail } from "@/components/SessionDetail";
 import { sessions, tracks, venues } from "@shared/conferenceData";
 import type { Session } from "@shared/schema";
+
+type CapacityMap = Record<string, { maxCapacity: number; currentCount: number; available: number }>;
 
 function getSingaporeTime(): Date {
   return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Singapore" }));
@@ -110,6 +113,11 @@ export default function Schedule() {
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
   const [hasScrolled, setHasScrolled] = useState(false);
   const timeSlotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const { data: capacityData } = useQuery<CapacityMap>({
+    queryKey: ['/api/capacity'],
+    refetchInterval: 30000,
+  });
 
   const filteredSessions = useMemo(() => {
     return sessions
@@ -226,6 +234,7 @@ export default function Schedule() {
                     venue={getVenue(session.venueId)}
                     isPast={isSessionPast(session)}
                     isOngoing={isSessionOngoing(session)}
+                    capacity={capacityData?.[session.id]}
                     onClick={() => setSelectedSession(session)}
                   />
                 ))}

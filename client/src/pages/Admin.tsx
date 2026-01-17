@@ -88,6 +88,7 @@ export default function Admin() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [selectedFeedbackSession, setSelectedFeedbackSession] = useState<string | null>(null);
+  const [selectedQaSession, setSelectedQaSession] = useState<string | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [qrSessionId, setQrSessionId] = useState<string | null>(null);
   const [capacityEditing, setCapacityEditing] = useState<string | null>(null);
@@ -219,6 +220,39 @@ export default function Admin() {
       return res.json();
     },
     enabled: !!selectedFeedbackSession && isAuthenticated,
+  });
+
+  const { data: allQuestionsData } = useQuery<any[]>({
+    queryKey: ["/api/admin/questions"],
+    enabled: isAuthenticated,
+    refetchInterval: 10000,
+  });
+
+  const toggleAnsweredMutation = useMutation({
+    mutationFn: async ({ id, isAnswered }: { id: string; isAnswered: boolean }) => {
+      const res = await apiRequest("PATCH", `/api/admin/questions/${id}/answered`, { isAnswered });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to update question", variant: "destructive" });
+    },
+  });
+
+  const deleteQuestionMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/admin/questions/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Question deleted" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete question", variant: "destructive" });
+    },
   });
 
   const updateCapacityMutation = useMutation({
@@ -436,6 +470,7 @@ export default function Admin() {
             <TabsTrigger value="attendees" data-testid="tab-attendees">Attendees</TabsTrigger>
             <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
             <TabsTrigger value="feedback" data-testid="tab-feedback">Feedback</TabsTrigger>
+            <TabsTrigger value="qa" data-testid="tab-qa">Q&A</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -749,6 +784,102 @@ export default function Admin() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="qa" className="space-y-4">
+            <h2 className="text-lg font-semibold">Live Q&A Management</h2>
+            <p className="text-sm text-muted-foreground">View and manage questions submitted by attendees during sessions</p>
+
+            <div className="grid gap-3">
+              {[1, 2].map(day => (
+                <div key={day} className="space-y-3">
+                  <h3 className="font-medium text-muted-foreground">Day {day} - April {14 + day}, 2026</h3>
+                  {nonBreakSessions.filter(s => s.day === day).map(session => {
+                    const questionsForSession = allQuestionsData?.filter((q: any) => q.sessionId === session.id) || [];
+                    const track = tracks.find(t => t.id === session.trackId);
+                    return (
+                      <Card key={session.id}>
+                        <CardContent className="p-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Badge variant="outline" className="text-xs">{track?.shortName}</Badge>
+                                <span className="text-sm text-muted-foreground">
+                                  {formatTimeRange(session.startTime, session.endTime)}
+                                </span>
+                              </div>
+                              <h4 className="font-medium line-clamp-1">{session.title}</h4>
+                              <p className="text-sm text-muted-foreground mt-1">
+                                {questionsForSession.length} question{questionsForSession.length !== 1 ? 's' : ''}
+                              </p>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedQaSession(selectedQaSession === session.id ? null : session.id)}
+                              data-testid={`button-view-questions-${session.id}`}
+                            >
+                              {selectedQaSession === session.id ? 'Hide' : 'View'} Questions
+                            </Button>
+                          </div>
+
+                          {selectedQaSession === session.id && (
+                            <div className="mt-4 space-y-3 max-h-80 overflow-y-auto">
+                              {questionsForSession.length === 0 ? (
+                                <p className="text-sm text-muted-foreground text-center py-4">No questions submitted yet</p>
+                              ) : (
+                                questionsForSession
+                                  .sort((a: any, b: any) => b.votes - a.votes)
+                                  .map((q: any) => (
+                                  <div
+                                    key={q.id}
+                                    className={`p-3 rounded-lg border ${q.isAnswered ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800' : 'bg-muted/50 border-transparent'}`}
+                                  >
+                                    <div className="flex gap-3">
+                                      <div className="text-center min-w-[40px]">
+                                        <p className="font-bold text-lg">{q.votes}</p>
+                                        <p className="text-xs text-muted-foreground">votes</p>
+                                      </div>
+                                      <div className="flex-1">
+                                        <p className="text-sm">{q.questionText}</p>
+                                        {q.authorName && (
+                                          <p className="text-xs text-muted-foreground mt-1">— {q.authorName}</p>
+                                        )}
+                                        <div className="flex items-center gap-2 mt-2">
+                                          <Button
+                                            size="sm"
+                                            variant={q.isAnswered ? "secondary" : "outline"}
+                                            onClick={() => toggleAnsweredMutation.mutate({ id: q.id, isAnswered: !q.isAnswered })}
+                                            disabled={toggleAnsweredMutation.isPending}
+                                            data-testid={`button-toggle-answered-${q.id}`}
+                                          >
+                                            {q.isAnswered ? 'Answered' : 'Mark as Answered'}
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            className="text-destructive hover:text-destructive"
+                                            onClick={() => deleteQuestionMutation.mutate(q.id)}
+                                            disabled={deleteQuestionMutation.isPending}
+                                            data-testid={`button-delete-question-${q.id}`}
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">

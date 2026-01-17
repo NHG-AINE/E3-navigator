@@ -51,6 +51,9 @@ Based on the E3 logo with vibrant colors:
 5. **Dark Mode** - Toggle between light and dark themes
 6. **Self Check-In** - Attendees scan QR codes to check in to sessions
 7. **Admin Dashboard** - Admin panel for capacity management and attendance tracking
+8. **Live Capacity Display** - Real-time seat availability shown on session cards (green/orange/red)
+9. **Live Q&A** - Attendees can ask questions during sessions, upvote popular questions
+10. **Session Feedback** - Rate sessions and speakers (1-5 stars with optional comments)
 
 ## Check-In System
 - **QR Code Check-In**: Each session has a QR code that attendees scan to check in

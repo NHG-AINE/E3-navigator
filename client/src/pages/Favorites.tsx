@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Heart } from "lucide-react";
 import { SessionCard } from "@/components/SessionCard";
@@ -8,10 +9,17 @@ import { useFavorites } from "@/hooks/useFavorites";
 import { sessions, tracks, venues } from "@shared/conferenceData";
 import type { Session } from "@shared/schema";
 
+type CapacityMap = Record<string, { maxCapacity: number; currentCount: number; available: number }>;
+
 export default function Favorites() {
   const { favorites } = useFavorites();
   const [selectedDay, setSelectedDay] = useState(1);
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+
+  const { data: capacityData } = useQuery<CapacityMap>({
+    queryKey: ['/api/capacity'],
+    refetchInterval: 30000,
+  });
 
   const favoriteSessions = useMemo(() => {
     return sessions
@@ -68,6 +76,7 @@ export default function Favorites() {
                 session={session}
                 track={getTrack(session.trackId)}
                 venue={getVenue(session.venueId)}
+                capacity={capacityData?.[session.id]}
                 onClick={() => setSelectedSession(session)}
               />
             ))

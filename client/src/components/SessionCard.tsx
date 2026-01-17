@@ -12,10 +12,11 @@ interface SessionCardProps {
   venue: Venue;
   isPast?: boolean;
   isOngoing?: boolean;
+  capacity?: { maxCapacity: number; currentCount: number; available: number };
   onClick: () => void;
 }
 
-export function SessionCard({ session, track, venue, isPast = false, isOngoing = false, onClick }: SessionCardProps) {
+export function SessionCard({ session, track, venue, isPast = false, isOngoing = false, capacity, onClick }: SessionCardProps) {
   const { toggleFavorite, isFavorite } = useFavorites();
   const favorite = isFavorite(session.id);
   const trackColors = getTrackColorClasses(track.color);
@@ -123,6 +124,21 @@ export function SessionCard({ session, track, venue, isPast = false, isOngoing =
                 <span className="flex items-center gap-1.5">
                   <Users className="w-4 h-4" />
                   {session.speakers.length} speaker{session.speakers.length !== 1 ? 's' : ''}
+                </span>
+              )}
+              
+              {capacity && (
+                <span className={`flex items-center gap-1.5 font-medium ${
+                  capacity.currentCount >= capacity.maxCapacity 
+                    ? 'text-destructive' 
+                    : capacity.currentCount >= capacity.maxCapacity * 0.8
+                      ? 'text-orange-500'
+                      : capacity.currentCount > 0
+                        ? 'text-green-600 dark:text-green-400'
+                        : 'text-muted-foreground'
+                }`}>
+                  <Users className="w-4 h-4" />
+                  {capacity.currentCount}/{capacity.maxCapacity} seats
                 </span>
               )}
             </div>
