@@ -48,7 +48,7 @@ export default function Home() {
 
   return (
     <div className="flex-1 overflow-auto">
-      <div className="relative w-full h-56 sm:h-72 overflow-hidden bg-gradient-to-r from-[hsl(220,35%,12%)] via-[hsl(280,70%,25%)] to-[hsl(220,35%,12%)]">
+      <div className="relative w-full h-64 sm:h-80 overflow-hidden bg-gradient-to-r from-[hsl(220,35%,12%)] via-[hsl(280,70%,25%)] to-[hsl(220,35%,12%)]">
         <img 
           src={e3BannerUrl} 
           alt="NHG Health E3 Conference Banner" 
@@ -57,9 +57,9 @@ export default function Home() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
       </div>
-      <div className="max-w-4xl mx-auto px-4 -mt-24 sm:-mt-32 relative z-10">
+      <div className="max-w-4xl mx-auto px-4 -mt-32 sm:-mt-40 relative z-10">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-48 h-48 sm:w-64 sm:h-64 md:w-72 md:h-72 rounded-3xl overflow-hidden border-4 border-background shadow-2xl mb-6 ring-4 ring-primary/20 ring-offset-4 ring-offset-background">
+          <div className="w-56 h-56 sm:w-72 sm:h-72 md:w-80 md:h-80 lg:w-96 lg:h-96 rounded-3xl overflow-hidden border-4 border-background shadow-2xl mb-6 ring-4 ring-primary/30 ring-offset-4 ring-offset-background">
             <img 
               src={e3LogoUrl} 
               alt="E3 Logo" 
