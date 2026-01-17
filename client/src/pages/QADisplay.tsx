@@ -1,4 +1,4 @@
-import { useParams } from "wouter";
+import { useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ThumbsUp, MessageCircle, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,8 @@ import type { SessionQuestion, Session } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
 export default function QADisplay() {
-  const { sessionId } = useParams<{ sessionId: string }>();
+  const [, params] = useRoute("/qa-display/:sessionId");
+  const sessionId = params?.sessionId;
 
   const { data: questions = [] } = useQuery<SessionQuestion[]>({
     queryKey: ['/api/questions/display', sessionId],
@@ -16,6 +17,7 @@ export default function QADisplay() {
       const res = await fetch(`/api/questions/${sessionId}`);
       return res.json();
     },
+    enabled: !!sessionId,
     refetchInterval: 3000,
   });
 
