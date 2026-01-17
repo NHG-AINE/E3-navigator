@@ -104,6 +104,30 @@ function QandASection({ sessionId }: QandAProps) {
     },
   });
 
+  const unvoteMutation = useMutation({
+    mutationFn: async (questionId: string) => {
+      return apiRequest("DELETE", `/api/questions/${questionId}/vote`);
+    },
+    onSuccess: (_, questionId) => {
+      const newVoted = new Set(votedQuestions);
+      newVoted.delete(questionId);
+      setVotedQuestions(newVoted);
+      localStorage.setItem(`voted_questions_${sessionId}`, JSON.stringify(Array.from(newVoted)));
+      queryClient.invalidateQueries({ queryKey: ['/api/questions', sessionId] });
+    },
+    onError: () => {
+      toast({ title: "Failed to remove vote", variant: "destructive" });
+    },
+  });
+
+  const handleVoteToggle = (questionId: string) => {
+    if (votedQuestions.has(questionId)) {
+      unvoteMutation.mutate(questionId);
+    } else {
+      voteMutation.mutate(questionId);
+    }
+  };
+
   const handleSubmit = () => {
     if (!questionText.trim()) {
       toast({ title: "Please enter a question", variant: "destructive" });
@@ -168,8 +192,8 @@ function QandASection({ sessionId }: QandAProps) {
                     variant="ghost"
                     size="sm"
                     className={`shrink-0 flex-col h-auto py-1 px-2 ${votedQuestions.has(q.id) ? 'text-primary' : ''}`}
-                    onClick={() => !votedQuestions.has(q.id) && voteMutation.mutate(q.id)}
-                    disabled={votedQuestions.has(q.id) || voteMutation.isPending}
+                    onClick={() => handleVoteToggle(q.id)}
+                    disabled={voteMutation.isPending || unvoteMutation.isPending}
                     data-testid={`button-vote-${q.id}`}
                   >
                     <ThumbsUp className={`w-4 h-4 ${votedQuestions.has(q.id) ? 'fill-current' : ''}`} />

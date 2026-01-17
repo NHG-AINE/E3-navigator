@@ -626,6 +626,27 @@ export async function registerRoutes(
     }
   });
 
+  // Q&A: Remove vote from a question (public)
+  app.delete("/api/questions/:id/vote", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const [updated] = await db.update(sessionQuestions)
+        .set({ votes: sql`GREATEST(${sessionQuestions.votes} - 1, 0)` })
+        .where(eq(sessionQuestions.id, id))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+
+      res.json({ success: true, question: updated });
+    } catch (error) {
+      console.error("Error removing vote:", error);
+      res.status(500).json({ message: "Failed to remove vote" });
+    }
+  });
+
   // Admin: Get all questions for a session
   app.get("/api/admin/questions/:sessionId", isAdmin, async (req, res) => {
     try {
