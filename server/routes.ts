@@ -862,15 +862,15 @@ ${conferenceContext}`;
       res.setHeader("Connection", "keep-alive");
 
       // Stream response from OpenAI using GPT-5 nano - lightweight and cost-effective
-      // Higher token limit needed for GPT-5's reasoning tokens + output
       let stream;
       try {
         stream = await openai.chat.completions.create({
           model: "gpt-5-nano-2025-08-07",
           messages: chatMessages_openai,
           stream: true,
-          max_completion_tokens: 4096,
-        });
+          max_completion_tokens: 1024,
+          reasoning_effort: "low",
+        } as any);
       } catch (apiError: any) {
         console.error("OpenAI API error:", apiError?.message || apiError);
         res.write(`data: ${JSON.stringify({ error: apiError?.message || "API error" })}\n\n`);
