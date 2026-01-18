@@ -854,7 +854,7 @@ ${conferenceContext}`;
 
       // Stream response from OpenAI using a cheap, fast model
       const stream = await openai.chat.completions.create({
-        model: "gpt-4.1-nano",
+        model: "gpt-5-nano",
         messages: chatMessages_openai,
         stream: true,
         max_completion_tokens: 512,
