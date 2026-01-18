@@ -351,11 +351,11 @@ export async function registerRoutes(
     }
   });
 
-  // Admin: Reset all session capacities to default
+  // Admin: Reset all session capacities (removes capacity tracking)
   app.delete("/api/admin/reset/capacity", isAdmin, async (req, res) => {
     try {
       await db.delete(sessionCapacity);
-      res.json({ success: true, message: "All capacities reset to default (50)" });
+      res.json({ success: true, message: "All capacity settings removed" });
     } catch (error) {
       console.error("Error resetting capacity:", error);
       res.status(500).json({ message: "Failed to reset capacity" });
