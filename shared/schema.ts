@@ -149,3 +149,32 @@ export type Venue = z.infer<typeof venueSchema>;
 export type Speaker = z.infer<typeof speakerSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type Favorite = z.infer<typeof favoriteSchema>;
+
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").notNull(),
+  role: varchar("role").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_chat_session").on(table.sessionId),
+]);
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
+
+export type AppSetting = typeof appSettings.$inferSelect;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+
+export const chatMessageRequestSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+  message: z.string().min(1, "Message is required").max(1000, "Message too long"),
+});
+
+export type ChatMessageRequest = z.infer<typeof chatMessageRequestSchema>;

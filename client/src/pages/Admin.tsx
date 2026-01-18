@@ -20,6 +20,68 @@ import e3Logo from "@assets/e3_logo.png";
 const AUTH_KEY = "e3_admin_auth";
 const AUTH_EXPIRY_HOURS = 24;
 
+function ChatbotToggle() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const { data: status, isLoading } = useQuery<{ enabled: boolean }>({
+    queryKey: ["/api/chatbot/status"],
+  });
+  
+  const toggleMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const res = await apiRequest("POST", "/api/admin/chatbot/toggle", { enabled });
+      return res.json();
+    },
+    onSuccess: (_, enabled) => {
+      toast({ title: enabled ? "Chatbot enabled" : "Chatbot disabled" });
+      queryClient.invalidateQueries({ queryKey: ["/api/chatbot/status"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to toggle chatbot", variant: "destructive" });
+    },
+  });
+
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <MessageCircle className="w-4 h-4 text-primary" />
+          AI Conference Chatbot
+        </CardTitle>
+        <CardDescription>
+          Enable or disable the AI-powered conference assistant chatbot that helps attendees find information about sessions and speakers.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">Status:</span>
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Badge variant={status?.enabled ? "default" : "secondary"}>
+                {status?.enabled ? "Enabled" : "Disabled"}
+              </Badge>
+            )}
+          </div>
+          <Button
+            variant={status?.enabled ? "outline" : "default"}
+            onClick={() => toggleMutation.mutate(!status?.enabled)}
+            disabled={toggleMutation.isPending || isLoading}
+            data-testid="button-toggle-chatbot"
+          >
+            {toggleMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin mr-2" />
+            ) : null}
+            {status?.enabled ? "Disable Chatbot" : "Enable Chatbot"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function isAdminAuthenticated(): boolean {
   try {
     const stored = localStorage.getItem(AUTH_KEY);
@@ -1063,6 +1125,9 @@ export default function Admin() {
 
           <TabsContent value="settings" className="space-y-4">
             <h2 className="text-lg font-semibold">Settings & Reset Options</h2>
+            
+            <ChatbotToggle />
+            
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
                 <CardHeader>

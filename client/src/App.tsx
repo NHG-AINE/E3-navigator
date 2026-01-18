@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { FavoritesProvider } from "@/hooks/useFavorites";
 import { Header } from "@/components/Header";
+import { Chatbot } from "@/components/Chatbot";
 import Home from "@/pages/Home";
 import Schedule from "@/pages/Schedule";
 import Favorites from "@/pages/Favorites";
@@ -79,6 +80,7 @@ function AppContent() {
         <MainRouter />
       </main>
       {stickyFooter}
+      <Chatbot />
     </div>
   );
 }
