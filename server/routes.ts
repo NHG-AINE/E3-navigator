@@ -862,9 +862,9 @@ ${conferenceContext}`;
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      // Stream response from OpenAI using a cheap, fast model
+      // Stream response from OpenAI using GPT-5 nano - lightweight and cost-effective
       const stream = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1-nano",
         messages: chatMessages_openai,
         stream: true,
         max_tokens: 512,
