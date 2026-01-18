@@ -338,13 +338,15 @@ export async function registerRoutes(
     }
   });
 
-  // Admin: Reset all attendees and check-ins
+  // Admin: Reset ALL data (attendees, check-ins, capacity, feedback, questions)
   app.delete("/api/admin/reset/attendees", isAdmin, async (req, res) => {
     try {
       await db.delete(checkIns);
       await db.delete(attendees);
-      await db.update(sessionCapacity).set({ currentCount: 0 });
-      res.json({ success: true, message: "All attendees and check-ins have been reset" });
+      await db.delete(sessionCapacity);
+      await db.delete(sessionFeedback);
+      await db.delete(sessionQuestions);
+      res.json({ success: true, message: "All data has been reset" });
     } catch (error) {
       console.error("Error resetting attendees:", error);
       res.status(500).json({ message: "Failed to reset attendees" });

@@ -410,13 +410,15 @@ export default function Admin() {
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "All attendees and check-ins have been reset" });
+      toast({ title: "All data has been reset" });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/attendees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feedback"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/questions"] });
     },
     onError: () => {
-      toast({ title: "Failed to reset attendees", variant: "destructive" });
+      toast({ title: "Failed to reset data", variant: "destructive" });
     },
   });
 
@@ -426,7 +428,7 @@ export default function Admin() {
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "All capacities reset to default (50)" });
+      toast({ title: "All capacity settings removed" });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
     },
     onError: () => {
@@ -1182,24 +1184,24 @@ export default function Admin() {
                     Reset Capacity
                   </CardTitle>
                   <CardDescription>
-                    Reset all session capacities back to the default value of 50.
+                    Remove all session capacity settings. Seat counts will no longer be displayed.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="outline" className="w-full" data-testid="button-reset-capacity">
-                        Reset All Capacities
+                        Clear All Capacities
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                           <AlertTriangle className="w-5 h-5 text-orange-500" />
-                          Reset All Capacities?
+                          Clear All Capacities?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will reset all custom session capacities back to the default value of 50. This action cannot be undone.
+                          This will remove all capacity settings. Session cards will no longer show seat counts until you set them up again. This action cannot be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -1208,7 +1210,7 @@ export default function Admin() {
                           onClick={() => resetCapacityMutation.mutate()}
                           data-testid="button-confirm-reset-capacity"
                         >
-                          {resetCapacityMutation.isPending ? "Resetting..." : "Reset Capacities"}
+                          {resetCapacityMutation.isPending ? "Clearing..." : "Clear Capacities"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -1305,7 +1307,7 @@ export default function Admin() {
                     Reset All Data
                   </CardTitle>
                   <CardDescription>
-                    Delete all attendees, check-ins, and reset session counts. Use with caution!
+                    Delete everything: attendees, check-ins, capacities, feedback, and Q&A. Use with caution!
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1322,7 +1324,7 @@ export default function Admin() {
                           Reset All Data?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will permanently delete ALL attendee registrations and check-in records. Session counts will be reset to 0. This action cannot be undone.
+                          This will permanently delete ALL data: attendees, check-ins, capacity settings, feedback, and Q&A questions. This action cannot be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
