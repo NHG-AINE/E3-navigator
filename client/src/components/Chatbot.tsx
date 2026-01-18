@@ -298,7 +298,7 @@ export function Chatbot() {
             onClick={() => {
               if (!hasDragged) setIsOpen(true);
             }}
-            className="rounded-full shadow-lg gap-2"
+            className="rounded-full shadow-lg gap-2 bg-amber-500 hover:bg-amber-600 text-white border-amber-600"
           >
             <Sparkles className="h-5 w-5" />
             <span className="font-medium">AI Guide</span>
