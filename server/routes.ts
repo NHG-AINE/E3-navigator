@@ -836,6 +836,16 @@ IMPORTANT RULES:
 4. Never make up or guess information. Only use facts from the conference guide below.
 5. Be concise, friendly, and helpful. Keep responses short and focused.
 
+FORMATTING (CRITICAL - FOLLOW EXACTLY):
+- NEVER use markdown. No asterisks (*), no hashtags (#), no backticks.
+- Use plain text only with simple line breaks.
+- For lists, use simple dashes (-) without any bold or special formatting.
+- Example format:
+  AI in Education Session
+  - Day: 1 (April 15)
+  - Time: 10:30 - 12:00
+  - Venue: CHI Main
+
 CONFERENCE GUIDE:
 ${conferenceContext}`;
 
