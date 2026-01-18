@@ -61,10 +61,13 @@ Based on the E3 logo with vibrant colors:
 ## AI Chatbot System
 - **RAG-Powered Assistant**: Uses conference guide content to answer attendee questions
 - **Conversational Context**: Maintains conversation history per session (not one-shot)
-- **Light Model**: Uses gpt-4.1-nano for cost-efficient responses
+- **Light Model**: Uses gpt-5-nano for cost-efficient responses
 - **Streaming Responses**: Real-time streaming with SSE for responsive UX
 - **Admin Toggle**: Enable/disable chatbot from Admin Dashboard → Settings tab
 - **Conference Context**: Full knowledge of all sessions, speakers, tracks, venues, and schedule
+- **Draggable Button**: AI Guide button can be dragged to any position (saved in localStorage)
+- **Auto-scroll**: Chat automatically scrolls to show new responses
+- **Topic Restriction**: Only answers E3 conference questions, redirects off-topic queries
 - **Components**:
   - `client/src/components/Chatbot.tsx` - Floating chat UI component
   - `server/conferenceContext.ts` - PDF text extraction for RAG context
