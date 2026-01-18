@@ -442,10 +442,11 @@ export default function Admin() {
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "All check-ins have been cleared" });
+      toast({ title: "All check-ins and attendees have been cleared" });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/capacity"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/attendees"] });
     },
     onError: () => {
       toast({ title: "Failed to clear check-ins", variant: "destructive" });
@@ -1142,7 +1143,7 @@ export default function Admin() {
                     Reset Check-ins
                   </CardTitle>
                   <CardDescription>
-                    Clear all check-in records but keep attendee registrations. Resets session counts to 0.
+                    Clear all check-in records and attendee registrations. Resets session counts to 0.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1159,7 +1160,7 @@ export default function Admin() {
                           Clear All Check-ins?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will remove all check-in records and reset session attendance counts to 0. Attendee registrations will be preserved. This action cannot be undone.
+                          This will remove all check-in records and attendee registrations. Session attendance counts will be reset to 0. This action cannot be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>

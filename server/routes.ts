@@ -364,12 +364,13 @@ export async function registerRoutes(
     }
   });
 
-  // Admin: Clear all check-ins (keep attendees, reset counts)
+  // Admin: Clear all check-ins and attendees, reset counts
   app.delete("/api/admin/reset/checkins", isAdmin, async (req, res) => {
     try {
       await db.delete(checkIns);
+      await db.delete(attendees);
       await db.update(sessionCapacity).set({ currentCount: 0 });
-      res.json({ success: true, message: "All check-ins have been cleared" });
+      res.json({ success: true, message: "All check-ins and attendees have been cleared" });
     } catch (error) {
       console.error("Error clearing check-ins:", error);
       res.status(500).json({ message: "Failed to clear check-ins" });
