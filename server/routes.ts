@@ -861,14 +861,15 @@ ${conferenceContext}`;
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      // Stream response from OpenAI using GPT-4o-mini - lightweight and cost-effective
+      // Stream response from OpenAI using GPT-5 nano - lightweight and cost-effective
+      // Higher token limit needed for GPT-5's reasoning tokens + output
       let stream;
       try {
         stream = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+          model: "gpt-5-nano-2025-08-07",
           messages: chatMessages_openai,
           stream: true,
-          max_tokens: 512,
+          max_completion_tokens: 4096,
         });
       } catch (apiError: any) {
         console.error("OpenAI API error:", apiError?.message || apiError);
@@ -887,8 +888,6 @@ ${conferenceContext}`;
           res.write(`data: ${JSON.stringify({ content })}\n\n`);
         }
       }
-      
-      console.log("GPT-5-nano response length:", fullResponse.length);
 
       // Save assistant message
       await db.insert(chatMessages).values({
