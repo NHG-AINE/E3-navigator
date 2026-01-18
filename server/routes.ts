@@ -820,10 +820,9 @@ export async function registerRoutes(
         .where(eq(chatMessages.sessionId, sessionId))
         .orderBy(chatMessages.createdAt);
 
-      // Build messages for OpenAI - using Replit AI Integrations for gpt-5-nano access
+      // Build messages for OpenAI - using direct API for gpt-5-nano
       const openai = new OpenAI({
-        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+        apiKey: process.env.OPENAI_API_KEY,
       });
 
       const conferenceContext = getConferenceContext();
@@ -862,13 +861,22 @@ ${conferenceContext}`;
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      // Stream response from OpenAI using GPT-5 nano - lightweight and cost-effective
-      const stream = await openai.chat.completions.create({
-        model: "gpt-5-nano",
-        messages: chatMessages_openai,
-        stream: true,
-        max_completion_tokens: 512,
-      });
+      // Stream response from OpenAI using GPT-4o-mini - lightweight and cost-effective
+      let stream;
+      try {
+        stream = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: chatMessages_openai,
+          stream: true,
+          max_tokens: 512,
+        });
+      } catch (apiError: any) {
+        console.error("OpenAI API error:", apiError?.message || apiError);
+        res.write(`data: ${JSON.stringify({ error: apiError?.message || "API error" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        res.end();
+        return;
+      }
 
       let fullResponse = "";
 
@@ -879,6 +887,8 @@ ${conferenceContext}`;
           res.write(`data: ${JSON.stringify({ content })}\n\n`);
         }
       }
+      
+      console.log("GPT-5-nano response length:", fullResponse.length);
 
       // Save assistant message
       await db.insert(chatMessages).values({
