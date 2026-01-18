@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageCircle, Send, X, Trash2, Loader2, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -178,7 +177,10 @@ export function Chatbot() {
 
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: "smooth",
+      });
     }
   }, [history, streamingContent]);
 
@@ -333,7 +335,7 @@ export function Chatbot() {
           </CardHeader>
 
           <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-            <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+            <div className="flex-1 overflow-y-auto p-4" ref={scrollRef}>
               {isLoadingHistory ? (
                 <div className="flex justify-center py-8">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -372,7 +374,7 @@ export function Chatbot() {
                   )}
                 </div>
               )}
-            </ScrollArea>
+            </div>
 
             <div className="p-3 border-t shrink-0">
               <div className="flex gap-2">
