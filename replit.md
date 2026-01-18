@@ -56,6 +56,20 @@ Based on the E3 logo with vibrant colors:
 10. **Session Feedback** - Rate sessions and speakers (1-5 stars with optional comments)
 11. **Q&A Full-Screen Display** - Presentation view for audience showing focused question and vote rankings
 12. **Q&A QR Codes** - Session-specific QR codes for attendees to submit questions
+13. **AI Conference Chatbot** - RAG-powered assistant to help attendees find information about sessions, speakers, and venues
+
+## AI Chatbot System
+- **RAG-Powered Assistant**: Uses conference guide content to answer attendee questions
+- **Conversational Context**: Maintains conversation history per session (not one-shot)
+- **Light Model**: Uses gpt-4.1-nano for cost-efficient responses
+- **Streaming Responses**: Real-time streaming with SSE for responsive UX
+- **Admin Toggle**: Enable/disable chatbot from Admin Dashboard → Settings tab
+- **Conference Context**: Full knowledge of all sessions, speakers, tracks, venues, and schedule
+- **Components**:
+  - `client/src/components/Chatbot.tsx` - Floating chat UI component
+  - `server/conferenceContext.ts` - PDF text extraction for RAG context
+  - Chat history stored in PostgreSQL (chatMessages table)
+  - App settings stored in PostgreSQL (appSettings table)
 
 ## Check-In System
 - **QR Code Check-In**: Each session has a QR code that attendees scan to check in
