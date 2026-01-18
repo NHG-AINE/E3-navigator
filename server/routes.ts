@@ -820,10 +820,10 @@ export async function registerRoutes(
         .where(eq(chatMessages.sessionId, sessionId))
         .orderBy(chatMessages.createdAt);
 
-      // Build messages for OpenAI - using direct API key for better reliability
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      // Build messages for OpenAI - using Replit AI Integrations for gpt-5-nano access
       const openai = new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
       });
 
       const conferenceContext = getConferenceContext();
@@ -864,10 +864,10 @@ ${conferenceContext}`;
 
       // Stream response from OpenAI using GPT-5 nano - lightweight and cost-effective
       const stream = await openai.chat.completions.create({
-        model: "gpt-4.1-nano",
+        model: "gpt-5-nano",
         messages: chatMessages_openai,
         stream: true,
-        max_tokens: 512,
+        max_completion_tokens: 512,
       });
 
       let fullResponse = "";
