@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageCircle, Send, X, Trash2, Loader2 } from "lucide-react";
+import { MessageCircle, Send, X, Trash2, Loader2, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 interface ChatMessage {
@@ -23,14 +23,115 @@ function generateSessionId(): string {
   return newId;
 }
 
+const BUTTON_STORAGE_KEY = "chatbot_button_position";
+
+function getStoredPosition(): { x: number; y: number } | null {
+  try {
+    const stored = localStorage.getItem(BUTTON_STORAGE_KEY);
+    if (stored) return JSON.parse(stored);
+  } catch {}
+  return null;
+}
+
+function savePosition(x: number, y: number) {
+  localStorage.setItem(BUTTON_STORAGE_KEY, JSON.stringify({ x, y }));
+}
+
+const DRAG_THRESHOLD = 5;
+
 export function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const startPosRef = useRef({ x: 0, y: 0 });
+  const buttonRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const sessionId = useRef(generateSessionId());
+
+  useEffect(() => {
+    const stored = getStoredPosition();
+    if (stored) {
+      setPosition(stored);
+    }
+  }, []);
+
+  const handleDragStart = useCallback((clientX: number, clientY: number) => {
+    if (!buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    setDragOffset({
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+    });
+    startPosRef.current = { x: clientX, y: clientY };
+    setIsDragging(true);
+    setHasDragged(false);
+  }, []);
+
+  const handleDragMove = useCallback((clientX: number, clientY: number) => {
+    if (!isDragging || !buttonRef.current) return;
+    
+    const dx = Math.abs(clientX - startPosRef.current.x);
+    const dy = Math.abs(clientY - startPosRef.current.y);
+    
+    if (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
+      setHasDragged(true);
+    }
+    
+    const rect = buttonRef.current.getBoundingClientRect();
+    const buttonWidth = rect.width;
+    const buttonHeight = rect.height;
+    const padding = 16;
+    
+    const newX = Math.min(
+      Math.max(padding, clientX - dragOffset.x),
+      window.innerWidth - buttonWidth - padding
+    );
+    const newY = Math.min(
+      Math.max(padding, clientY - dragOffset.y),
+      window.innerHeight - buttonHeight - padding - 60
+    );
+    
+    setPosition({ x: newX, y: newY });
+  }, [isDragging, dragOffset]);
+
+  const handleDragEnd = useCallback(() => {
+    if (isDragging && position && hasDragged) {
+      savePosition(position.x, position.y);
+    }
+    setIsDragging(false);
+    setTimeout(() => setHasDragged(false), 100);
+  }, [isDragging, position, hasDragged]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMouseMove = (e: MouseEvent) => handleDragMove(e.clientX, e.clientY);
+    const handleMouseUp = () => handleDragEnd();
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        handleDragMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+    const handleTouchEnd = () => handleDragEnd();
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+    document.addEventListener("touchmove", handleTouchMove);
+    document.addEventListener("touchend", handleTouchEnd);
+
+    return () => {
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.removeEventListener("touchmove", handleTouchMove);
+      document.removeEventListener("touchend", handleTouchEnd);
+    };
+  }, [isDragging, handleDragMove, handleDragEnd]);
 
   const { data: status } = useQuery<{ enabled: boolean }>({
     queryKey: ["/api/chatbot/status"],
@@ -147,17 +248,36 @@ export function Chatbot() {
     return null;
   }
 
+  const buttonStyle = position
+    ? { left: position.x, top: position.y }
+    : { right: 16, bottom: 80 };
+
   return (
     <>
       {!isOpen && (
-        <Button
-          size="lg"
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-4 right-4 rounded-full h-14 w-14 shadow-lg z-50"
+        <div
+          ref={buttonRef}
+          className={`fixed z-50 select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+          style={buttonStyle}
+          onMouseDown={(e) => handleDragStart(e.clientX, e.clientY)}
+          onTouchStart={(e) => {
+            if (e.touches.length === 1) {
+              handleDragStart(e.touches[0].clientX, e.touches[0].clientY);
+            }
+          }}
           data-testid="button-open-chatbot"
         >
-          <MessageCircle className="h-6 w-6" />
-        </Button>
+          <Button
+            size="lg"
+            onClick={() => {
+              if (!hasDragged) setIsOpen(true);
+            }}
+            className="rounded-full shadow-lg gap-2"
+          >
+            <Sparkles className="h-5 w-5" />
+            <span className="font-medium">AI Guide</span>
+          </Button>
+        </div>
       )}
 
       {isOpen && (
