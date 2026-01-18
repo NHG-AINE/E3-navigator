@@ -54,12 +54,36 @@ export function Chatbot() {
   const queryClient = useQueryClient();
   const sessionId = useRef(generateSessionId());
 
+  const clampPosition = useCallback((pos: { x: number; y: number }, buttonWidth = 140, buttonHeight = 56) => {
+    const padding = 16;
+    return {
+      x: Math.min(Math.max(padding, pos.x), window.innerWidth - buttonWidth - padding),
+      y: Math.min(Math.max(padding, pos.y), window.innerHeight - buttonHeight - padding - 60),
+    };
+  }, []);
+
   useEffect(() => {
     const stored = getStoredPosition();
     if (stored) {
-      setPosition(stored);
+      const clamped = clampPosition(stored);
+      setPosition(clamped);
     }
-  }, []);
+  }, [clampPosition]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (position && buttonRef.current) {
+        const rect = buttonRef.current.getBoundingClientRect();
+        const clamped = clampPosition(position, rect.width, rect.height);
+        if (clamped.x !== position.x || clamped.y !== position.y) {
+          setPosition(clamped);
+        }
+      }
+    };
+    
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [position, clampPosition]);
 
   const handleDragStart = useCallback((clientX: number, clientY: number) => {
     if (!buttonRef.current) return;
