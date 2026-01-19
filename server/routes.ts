@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db, pool } from "./db";
-import { attendees, checkIns, sessionCapacity, sessionFeedback, sessionQuestions, appSettings, chatMessages, checkInRequestSchema, checkOutRequestSchema, feedbackRequestSchema, questionRequestSchema, chatMessageRequestSchema } from "@shared/schema";
+import { attendees, checkIns, sessionCapacity, sessionFeedback, sessionQuestions, appSettings, chatMessages, booths, boothStamps, redemptions, checkInRequestSchema, checkOutRequestSchema, feedbackRequestSchema, questionRequestSchema, chatMessageRequestSchema, collectStampRequestSchema, redeemPrizeRequestSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { getConferenceContext } from "./conferenceContext";
 import { eq, sql, and, desc } from "drizzle-orm";
@@ -921,6 +921,224 @@ ${conferenceContext}`;
     } catch (error) {
       console.error("Error clearing chat history:", error);
       res.status(500).json({ message: "Failed to clear chat history" });
+    }
+  });
+
+  // ===== BOOTH STAMPS & PRIZE REDEMPTION =====
+
+  // Get all booths
+  app.get("/api/booths", async (req, res) => {
+    try {
+      const allBooths = await db.select().from(booths).orderBy(booths.id);
+      res.json(allBooths);
+    } catch (error) {
+      console.error("Error fetching booths:", error);
+      res.status(500).json({ message: "Failed to fetch booths" });
+    }
+  });
+
+  // Get stamps for a visitor by email
+  app.get("/api/stamps/:visitorEmail", async (req, res) => {
+    try {
+      const { visitorEmail } = req.params;
+      const stamps = await db.select().from(boothStamps)
+        .where(eq(boothStamps.visitorEmail, visitorEmail.toLowerCase()))
+        .orderBy(desc(boothStamps.collectedAt));
+      
+      // Get unique booth IDs
+      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+      
+      res.json({
+        stamps,
+        uniqueCount: uniqueBoothIds.length,
+        boothIds: uniqueBoothIds,
+        canRedeem: uniqueBoothIds.length >= 5
+      });
+    } catch (error) {
+      console.error("Error fetching stamps:", error);
+      res.status(500).json({ message: "Failed to fetch stamps" });
+    }
+  });
+
+  // Collect a stamp from a booth
+  app.post("/api/stamps", async (req, res) => {
+    try {
+      const parsed = collectStampRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid stamp data", errors: parsed.error.errors });
+      }
+
+      const { visitorEmail, visitorName, boothId } = parsed.data;
+      const email = visitorEmail.toLowerCase();
+
+      // Check if booth exists
+      const [booth] = await db.select().from(booths).where(eq(booths.id, boothId));
+      if (!booth) {
+        return res.status(404).json({ message: "Booth not found" });
+      }
+
+      // Check if already stamped from this booth
+      const existingStamp = await db.select().from(boothStamps)
+        .where(and(
+          eq(boothStamps.visitorEmail, email),
+          eq(boothStamps.boothId, boothId)
+        ));
+      
+      if (existingStamp.length > 0) {
+        return res.status(400).json({ 
+          message: "You already have a stamp from this booth",
+          alreadyCollected: true 
+        });
+      }
+
+      // Add stamp
+      const [newStamp] = await db.insert(boothStamps).values({
+        visitorEmail: email,
+        visitorName: visitorName || null,
+        boothId,
+      }).returning();
+
+      // Get updated count
+      const stamps = await db.select().from(boothStamps)
+        .where(eq(boothStamps.visitorEmail, email));
+      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+
+      res.json({ 
+        success: true, 
+        stamp: newStamp,
+        uniqueCount: uniqueBoothIds.length,
+        boothName: booth.name,
+        canRedeem: uniqueBoothIds.length >= 5
+      });
+    } catch (error) {
+      console.error("Error collecting stamp:", error);
+      res.status(500).json({ message: "Failed to collect stamp" });
+    }
+  });
+
+  // Check redemption status for a visitor
+  app.get("/api/redemption/:visitorEmail", async (req, res) => {
+    try {
+      const { visitorEmail } = req.params;
+      const email = visitorEmail.toLowerCase();
+
+      // Get stamps
+      const stamps = await db.select().from(boothStamps)
+        .where(eq(boothStamps.visitorEmail, email));
+      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+
+      // Check if already redeemed with this email or work email
+      const existingRedemption = await db.select().from(redemptions)
+        .where(eq(redemptions.workEmail, email));
+
+      res.json({
+        uniqueCount: uniqueBoothIds.length,
+        boothIds: uniqueBoothIds,
+        canRedeem: uniqueBoothIds.length >= 5,
+        hasRedeemed: existingRedemption.length > 0,
+        redemption: existingRedemption[0] || null
+      });
+    } catch (error) {
+      console.error("Error checking redemption:", error);
+      res.status(500).json({ message: "Failed to check redemption status" });
+    }
+  });
+
+  // Redeem prize
+  app.post("/api/redeem", async (req, res) => {
+    try {
+      const parsed = redeemPrizeRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid redemption data", errors: parsed.error.errors });
+      }
+
+      const { visitorEmail, workEmail, visitorName } = parsed.data;
+      const email = visitorEmail.toLowerCase();
+      const work = workEmail.toLowerCase();
+
+      // Check if work email already used
+      const existingRedemption = await db.select().from(redemptions)
+        .where(eq(redemptions.workEmail, work));
+      
+      if (existingRedemption.length > 0) {
+        return res.status(400).json({ 
+          message: "This work email has already been used to redeem a prize",
+          alreadyRedeemed: true,
+          existingRedemption: existingRedemption[0]
+        });
+      }
+
+      // Check stamp count
+      const stamps = await db.select().from(boothStamps)
+        .where(eq(boothStamps.visitorEmail, email));
+      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+
+      if (uniqueBoothIds.length < 5) {
+        return res.status(400).json({ 
+          message: `You need at least 5 stamps to redeem. You have ${uniqueBoothIds.length}.`,
+          notEnoughStamps: true,
+          currentCount: uniqueBoothIds.length
+        });
+      }
+
+      // Create redemption
+      const [newRedemption] = await db.insert(redemptions).values({
+        workEmail: work,
+        visitorName: visitorName || null,
+        stampCount: uniqueBoothIds.length,
+      }).returning();
+
+      res.json({ 
+        success: true, 
+        redemption: newRedemption,
+        message: "Congratulations! Prize redeemed successfully!"
+      });
+    } catch (error: any) {
+      // Handle unique constraint violation
+      if (error?.code === "23505") {
+        return res.status(400).json({ 
+          message: "This work email has already been used to redeem a prize",
+          alreadyRedeemed: true
+        });
+      }
+      console.error("Error redeeming prize:", error);
+      res.status(500).json({ message: "Failed to redeem prize" });
+    }
+  });
+
+  // Admin: Get all redemptions
+  app.get("/api/admin/redemptions", isAdmin, async (req, res) => {
+    try {
+      const allRedemptions = await db.select().from(redemptions)
+        .orderBy(desc(redemptions.redeemedAt));
+      res.json(allRedemptions);
+    } catch (error) {
+      console.error("Error fetching redemptions:", error);
+      res.status(500).json({ message: "Failed to fetch redemptions" });
+    }
+  });
+
+  // Admin: Get all stamps summary
+  app.get("/api/admin/stamps", isAdmin, async (req, res) => {
+    try {
+      const allStamps = await db.select().from(boothStamps)
+        .orderBy(desc(boothStamps.collectedAt));
+      res.json(allStamps);
+    } catch (error) {
+      console.error("Error fetching stamps:", error);
+      res.status(500).json({ message: "Failed to fetch stamps" });
+    }
+  });
+
+  // Admin: Reset stamps and redemptions
+  app.delete("/api/admin/reset/stamps", isAdmin, async (req, res) => {
+    try {
+      await db.delete(boothStamps);
+      await db.delete(redemptions);
+      res.json({ success: true, message: "All stamps and redemptions have been cleared" });
+    } catch (error) {
+      console.error("Error clearing stamps:", error);
+      res.status(500).json({ message: "Failed to clear stamps" });
     }
   });
 

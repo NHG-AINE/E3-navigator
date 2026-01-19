@@ -15,6 +15,8 @@ import CheckIn from "@/pages/CheckIn";
 import Admin from "@/pages/Admin";
 import QADisplay from "@/pages/QADisplay";
 import NotFound from "@/pages/not-found";
+import Stamps from "@/pages/Stamps";
+import BoothScan from "@/pages/BoothScan";
 
 function MainRouter() {
   return (
@@ -23,6 +25,8 @@ function MainRouter() {
       <Route path="/schedule" component={Schedule} />
       <Route path="/favorites" component={Favorites} />
       <Route path="/venues" component={Venues} />
+      <Route path="/stamps" component={Stamps} />
+      <Route path="/booth/:qrCode" component={BoothScan} />
       <Route component={NotFound} />
     </Switch>
   );

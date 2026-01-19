@@ -178,3 +178,52 @@ export const chatMessageRequestSchema = z.object({
 });
 
 export type ChatMessageRequest = z.infer<typeof chatMessageRequestSchema>;
+
+// Booth Stamps & Prize Redemption (matching existing DB schema)
+export const booths = pgTable("booths", {
+  id: integer("id").primaryKey(),
+  name: varchar("name").notNull(),
+  qrCode: varchar("qr_code"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const boothStamps = pgTable("booth_stamps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  visitorEmail: varchar("visitor_email").notNull(),
+  visitorName: varchar("visitor_name"),
+  boothId: integer("booth_id").notNull(),
+  collectedAt: timestamp("collected_at").defaultNow(),
+});
+
+export const redemptions = pgTable("redemptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workEmail: varchar("work_email").notNull().unique(),
+  visitorName: varchar("visitor_name"),
+  stampCount: integer("stamp_count"),
+  redeemedAt: timestamp("redeemed_at").defaultNow(),
+});
+
+export const insertBoothSchema = createInsertSchema(booths).omit({ createdAt: true });
+export const insertBoothStampSchema = createInsertSchema(boothStamps).omit({ id: true, collectedAt: true });
+export const insertRedemptionSchema = createInsertSchema(redemptions).omit({ id: true, redeemedAt: true });
+
+export const collectStampRequestSchema = z.object({
+  visitorEmail: z.string().email("Invalid email address"),
+  visitorName: z.string().optional(),
+  boothId: z.number().int().positive("Booth ID is required"),
+});
+
+export const redeemPrizeRequestSchema = z.object({
+  visitorEmail: z.string().email("Invalid email address"),
+  workEmail: z.string().email("Invalid work email address"),
+  visitorName: z.string().optional(),
+});
+
+export type Booth = typeof booths.$inferSelect;
+export type InsertBooth = z.infer<typeof insertBoothSchema>;
+export type BoothStamp = typeof boothStamps.$inferSelect;
+export type InsertBoothStamp = z.infer<typeof insertBoothStampSchema>;
+export type Redemption = typeof redemptions.$inferSelect;
+export type InsertRedemption = z.infer<typeof insertRedemptionSchema>;
+export type CollectStampRequest = z.infer<typeof collectStampRequestSchema>;
+export type RedeemPrizeRequest = z.infer<typeof redeemPrizeRequestSchema>;
