@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Stamp, Gift, CheckCircle, Sparkles, QrCode } from "lucide-react";
+import { Stamp, Gift, CheckCircle, Sparkles, QrCode, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Booth, Redemption } from "@shared/schema";
@@ -330,11 +330,19 @@ export default function Stamps() {
                 Redeem Your Prize
               </DialogTitle>
               <DialogDescription>
-                Please enter your details to complete the redemption. 
                 Each work email can only redeem one prize.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <div className="flex items-start gap-3 p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
+              <Info className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-medium text-blue-700 dark:text-blue-400">Before submitting:</p>
+                <p className="text-muted-foreground">
+                  Please go to the <span className="font-medium">Redemption Booth</span> and show this screen to an admin before completing your redemption.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-4 pt-2">
               <div className="space-y-2">
                 <Label htmlFor="work-email">Work Email Address</Label>
                 <Input
