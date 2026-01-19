@@ -57,24 +57,6 @@ Based on the E3 logo with vibrant colors:
 11. **Q&A Full-Screen Display** - Presentation view for audience showing focused question and vote rankings
 12. **Q&A QR Codes** - Session-specific QR codes for attendees to submit questions
 13. **AI Conference Chatbot** - RAG-powered assistant to help attendees find information about sessions, speakers, and venues
-14. **Booth Stamp Collection** - Attendees collect stamps from 20 booths by scanning QR codes
-15. **Prize Redemption** - Redeem prize after collecting 5 stamps from unique booths, validated by work email
-
-## Booth Redemption System
-- **20 Default Booths**: Pre-configured booths with unique QR codes
-- **Stamp Collection**: Each booth scan = 1 stamp (no duplicates per visitor)
-- **Prize Threshold**: 5 unique booth stamps required for redemption
-- **Work Email Validation**: Redemption requires work email, prevents duplicate prizes
-- **Admin Features**:
-  - Create/edit/delete booths
-  - Copy QR codes for printing
-  - View redemption records (work emails captured)
-  - Reset stamps & redemptions
-- **Routes**:
-  - `/stamps` - User stamp collection page
-  - `/booth/:qrCode` - QR code landing page for stamp collection
-  - `/admin` → Booths tab - Admin management interface
-- **Database Tables**: `booths`, `booth_stamps`, `redemptions`
 
 ## AI Chatbot System
 - **RAG-Powered Assistant**: Uses conference guide content to answer attendee questions
