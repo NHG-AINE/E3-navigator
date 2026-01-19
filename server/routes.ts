@@ -919,7 +919,7 @@ ${conferenceContext}`;
 
       let fullResponse = "";
 
-      for await (const chunk of stream) {
+      for await (const chunk of stream as unknown as AsyncIterable<any>) {
         const content = chunk.choices[0]?.delta?.content || "";
         if (content) {
           fullResponse += content;

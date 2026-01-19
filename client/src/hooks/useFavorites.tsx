@@ -24,7 +24,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    localStorage.setItem("e3-favorites", JSON.stringify([...favorites]));
+    localStorage.setItem("e3-favorites", JSON.stringify(Array.from(favorites)));
   }, [favorites]);
 
   const toggleFavorite = (sessionId: string) => {
