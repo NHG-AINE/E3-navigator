@@ -88,22 +88,30 @@ Based on the E3 logo with vibrant colors:
 
 ## Booth Stamp Redemption System
 - **20 Default Booths**: Pre-populated with booths (Medical Simulation, AI in Healthcare, VR Lab, etc.)
-- **Stamp Collection**: Attendees scan booth QR codes to collect stamps
-- **Redemption**: After collecting 5 stamps from 5 unique booths, can redeem prizes with work email
-- **Duplicate Prevention**: Same email can only redeem once
-- **Admin Booths Tab**: Manage booths, view/copy QR codes, see redemption records
+- **Stamp Collection**: Attendees scan booth QR codes and enter their name + work email to collect stamps
+- **Configurable Stamps Required**: Admin can set stamps needed for redemption (1-50, default 5) via Settings tab
+- **Redemption Flow**: Users must go to Redemption Booth and show admin before submitting redemption request
+- **Duplicate Prevention**: Same work email can only redeem once
+- **Auto-fill**: Name and email are saved locally and auto-fill on subsequent booth scans and redemption
+- **Automatic Reset Sync**: When admin resets stamps, all users' localStorage is automatically cleared on next visit
+- **Admin Booths Tab**: Manage booths, view/copy QR codes, see redemption records, booth analytics with Excel export
 - **Pages**:
-  - `/booth/:qrCode` - Stamp collection page (visitors scan QR code to access)
+  - `/booth/:qrCode` - Stamp collection page (visitors enter name + work email)
   - `/stamps` - View collected stamps and redemption progress
-- **Visual Stamp Progress**: Shows 5 stamp icons (collected in amber, uncollected in gray) plus progress bar
+- **Visual Stamp Progress**: Progress bar showing stamps collected vs total booths
+- **localStorage Keys**: `e3_stamp_visitor` (email/name), `e3_local_stamps` (stamps), `e3_redemption` (redemption), `e3_last_reset` (reset sync)
 - **API Routes**:
   - GET `/api/booths` - List all booths
   - GET `/api/booths/qr/:qrCode` - Get booth by QR code
   - POST `/api/stamps` - Collect a stamp { visitorEmail, visitorName, boothId }
   - GET `/api/stamps/:email` - Get stamps, progress, and redemption status
-  - POST `/api/redeem` - Redeem prize { visitorEmail, workEmail, visitorName }
+  - POST `/api/redeem` - Redeem prize { workEmail, visitorName }
+  - GET `/api/settings/stamps-required` - Get configurable stamps required setting
+  - PUT `/api/settings/stamps-required` - Update stamps required (admin)
+  - GET `/api/settings/stamps-reset` - Get reset timestamp for localStorage sync
   - GET `/api/admin/redemptions` - List all redemptions (admin)
-  - DELETE `/api/admin/reset/stamps` - Reset all stamps and redemptions (admin)
+  - GET `/api/admin/booth-stats` - Get booth visitor analytics (admin)
+  - DELETE `/api/admin/reset/stamps` - Reset all stamps, redemptions, and trigger client localStorage clear
 
 ## Routing Pattern
 - **Special Routes** (handled at AppContent level with useRoute): CheckIn, Admin, QADisplay, BoothScan
