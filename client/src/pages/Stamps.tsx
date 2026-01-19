@@ -41,12 +41,13 @@ export default function Stamps() {
 
   // Load saved data from localStorage
   useEffect(() => {
-    // Load visitor info (work email)
+    // Load visitor info (work email and name)
     const savedVisitor = localStorage.getItem(STORAGE_KEY);
     if (savedVisitor) {
       try {
-        const { email: savedEmail } = JSON.parse(savedVisitor);
+        const { email: savedEmail, name: savedName } = JSON.parse(savedVisitor);
         if (savedEmail) setWorkEmail(savedEmail);
+        if (savedName) setName(savedName);
       } catch (e) {}
     }
     
