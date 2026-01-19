@@ -20,10 +20,6 @@ export function Header() {
           <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center">
             <span className="text-primary-foreground font-bold text-sm">E3</span>
           </div>
-          <div className="hidden sm:block">
-            <p className="font-semibold text-sm leading-tight">NHG Health E3</p>
-            <p className="text-xs text-muted-foreground">Educate, Elevate, Evolve</p>
-          </div>
         </Link>
 
         <nav className="flex items-center gap-1">

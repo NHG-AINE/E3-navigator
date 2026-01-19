@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import type { Booth, BoothStamp, Redemption } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
 const STAMPS_REQUIRED = 5;
+const STORAGE_KEY = "e3_stamp_visitor";
 
 export default function Stamps() {
   const [, navigate] = useLocation();
@@ -21,6 +22,25 @@ export default function Stamps() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [hasChecked, setHasChecked] = useState(false);
+
+  // Load saved visitor info from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const { email: savedEmail, name: savedName } = JSON.parse(saved);
+        if (savedEmail) setEmail(savedEmail);
+        if (savedName) setName(savedName);
+      } catch (e) {
+        // Invalid saved data, ignore
+      }
+    }
+  }, []);
+
+  // Save visitor info to localStorage when checking stamps
+  const saveVisitorInfo = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
+  };
   const [showRedeemDialog, setShowRedeemDialog] = useState(false);
   const [workEmail, setWorkEmail] = useState("");
 
@@ -71,6 +91,7 @@ export default function Stamps() {
       });
       return;
     }
+    saveVisitorInfo();
     setHasChecked(true);
     refetchStamps();
   };
@@ -93,6 +114,7 @@ export default function Stamps() {
 
   const collectedBoothIds = new Set(stampData?.stamps?.map(s => s.boothId) || []);
   const progress = stampData?.totalStamps || 0;
+  const totalBooths = booths?.length || 20;
   const canRedeem = stampData?.canRedeem || false;
   const hasRedeemed = stampData?.hasRedeemed || false;
 
