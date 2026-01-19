@@ -1,4 +1,4 @@
-import { Heart, Map, Calendar, Home, Settings } from "lucide-react";
+import { Heart, Map, Calendar, Home, Settings, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -77,6 +77,18 @@ export function Header() {
             >
               <Map className="w-4 h-4" />
               <span className="hidden sm:inline">Venues</span>
+            </Button>
+          </Link>
+
+          <Link href="/stamps" asChild>
+            <Button 
+              variant={location === "/stamps" ? "secondary" : "ghost"} 
+              size="sm"
+              className="gap-2"
+              data-testid="nav-stamps"
+            >
+              <Gift className="w-4 h-4" />
+              <span className="hidden sm:inline">Stamps</span>
             </Button>
           </Link>
 
