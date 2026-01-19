@@ -178,3 +178,44 @@ export const chatMessageRequestSchema = z.object({
 });
 
 export type ChatMessageRequest = z.infer<typeof chatMessageRequestSchema>;
+
+// Booth stamps for redemption system
+export const boothStamps = pgTable("booth_stamps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  visitorEmail: varchar("visitor_email").notNull(),
+  visitorName: varchar("visitor_name").notNull(),
+  boothId: integer("booth_id").notNull(),
+  collectedAt: timestamp("collected_at").defaultNow(),
+}, (table) => [
+  index("idx_stamps_email").on(table.visitorEmail),
+  index("idx_stamps_booth").on(table.boothId),
+]);
+
+export const redemptions = pgTable("redemptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workEmail: varchar("work_email").notNull().unique(),
+  visitorName: varchar("visitor_name").notNull(),
+  stampCount: integer("stamp_count").notNull(),
+  redeemedAt: timestamp("redeemed_at").defaultNow(),
+});
+
+export const insertBoothStampSchema = createInsertSchema(boothStamps).omit({ id: true, collectedAt: true });
+export const insertRedemptionSchema = createInsertSchema(redemptions).omit({ id: true, redeemedAt: true });
+
+export const collectStampRequestSchema = z.object({
+  visitorEmail: z.string().email("Invalid email address"),
+  visitorName: z.string().min(1, "Name is required"),
+  boothId: z.number().min(1).max(20, "Invalid booth number"),
+});
+
+export const redeemPrizeRequestSchema = z.object({
+  workEmail: z.string().email("Invalid work email address"),
+  visitorName: z.string().min(1, "Name is required"),
+});
+
+export type BoothStamp = typeof boothStamps.$inferSelect;
+export type InsertBoothStamp = z.infer<typeof insertBoothStampSchema>;
+export type Redemption = typeof redemptions.$inferSelect;
+export type InsertRedemption = z.infer<typeof insertRedemptionSchema>;
+export type CollectStampRequest = z.infer<typeof collectStampRequestSchema>;
+export type RedeemPrizeRequest = z.infer<typeof redeemPrizeRequestSchema>;
