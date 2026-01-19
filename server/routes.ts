@@ -941,18 +941,37 @@ ${conferenceContext}`;
   app.get("/api/stamps/:visitorEmail", async (req, res) => {
     try {
       const { visitorEmail } = req.params;
+      const email = visitorEmail.toLowerCase();
+      
       const stamps = await db.select().from(boothStamps)
-        .where(eq(boothStamps.visitorEmail, visitorEmail.toLowerCase()))
+        .where(eq(boothStamps.visitorEmail, email))
         .orderBy(desc(boothStamps.collectedAt));
       
+      // Get all booths to add names
+      const allBooths = await db.select().from(booths);
+      const boothMap = new Map(allBooths.map(b => [b.id, b.name]));
+      
+      // Add booth names to stamps
+      const stampsWithNames = stamps.map(s => ({
+        ...s,
+        boothName: boothMap.get(s.boothId) || `Booth ${s.boothId}`
+      }));
+      
       // Get unique booth IDs
-      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+      const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
+      const totalStamps = uniqueBoothIds.length;
+      
+      // Check if already redeemed
+      const existingRedemption = await db.select().from(redemptions)
+        .where(eq(redemptions.workEmail, email));
       
       res.json({
-        stamps,
-        uniqueCount: uniqueBoothIds.length,
+        stamps: stampsWithNames,
+        totalStamps,
         boothIds: uniqueBoothIds,
-        canRedeem: uniqueBoothIds.length >= 5
+        canRedeem: totalStamps >= 5,
+        hasRedeemed: existingRedemption.length > 0,
+        redemption: existingRedemption[0] || null
       });
     } catch (error) {
       console.error("Error fetching stamps:", error);
@@ -1001,7 +1020,7 @@ ${conferenceContext}`;
       // Get updated count
       const stamps = await db.select().from(boothStamps)
         .where(eq(boothStamps.visitorEmail, email));
-      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+      const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
 
       res.json({ 
         success: true, 
@@ -1025,7 +1044,7 @@ ${conferenceContext}`;
       // Get stamps
       const stamps = await db.select().from(boothStamps)
         .where(eq(boothStamps.visitorEmail, email));
-      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+      const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
 
       // Check if already redeemed with this email or work email
       const existingRedemption = await db.select().from(redemptions)
@@ -1071,7 +1090,7 @@ ${conferenceContext}`;
       // Check stamp count
       const stamps = await db.select().from(boothStamps)
         .where(eq(boothStamps.visitorEmail, email));
-      const uniqueBoothIds = [...new Set(stamps.map(s => s.boothId))];
+      const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
 
       if (uniqueBoothIds.length < 5) {
         return res.status(400).json({ 

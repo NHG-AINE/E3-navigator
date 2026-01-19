@@ -12,10 +12,12 @@ import type { Booth } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
 export default function BoothScan() {
-  const [, params] = useRoute("/booth/:qrCode");
+  const [matched, params] = useRoute("/booth/:qrCode");
   const qrCode = params?.qrCode;
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  
+  console.log("BoothScan Debug:", { matched, params, qrCode });
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [collected, setCollected] = useState(false);
