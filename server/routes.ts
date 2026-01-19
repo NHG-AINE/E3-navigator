@@ -937,6 +937,21 @@ ${conferenceContext}`;
     }
   });
 
+  // Get booth by QR code
+  app.get("/api/booths/qr/:qrCode", async (req, res) => {
+    try {
+      const { qrCode } = req.params;
+      const [booth] = await db.select().from(booths).where(eq(booths.qrCode, qrCode));
+      if (!booth) {
+        return res.status(404).json({ message: "Booth not found" });
+      }
+      res.json(booth);
+    } catch (error) {
+      console.error("Error fetching booth by QR:", error);
+      res.status(500).json({ message: "Failed to fetch booth" });
+    }
+  });
+
   // Get stamps for a visitor by email
   app.get("/api/stamps/:visitorEmail", async (req, res) => {
     try {
@@ -1025,6 +1040,7 @@ ${conferenceContext}`;
       res.json({ 
         success: true, 
         stamp: newStamp,
+        totalStamps: uniqueBoothIds.length,
         uniqueCount: uniqueBoothIds.length,
         boothName: booth.name,
         canRedeem: uniqueBoothIds.length >= 5

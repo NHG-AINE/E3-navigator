@@ -24,10 +24,12 @@ export default function BoothScan() {
   const [totalStamps, setTotalStamps] = useState(0);
   const [canRedeem, setCanRedeem] = useState(false);
 
-  const { data: booth, isLoading, error } = useQuery<Booth>({
+  const { data: booth, isLoading, error, status, fetchStatus } = useQuery<Booth>({
     queryKey: ['/api/booths/qr', qrCode],
     enabled: !!qrCode,
   });
+  
+  console.log("BoothScan Query:", { booth, isLoading, error, status, fetchStatus, qrCode });
 
   const collectStampMutation = useMutation({
     mutationFn: async (data: { visitorEmail: string; visitorName: string; boothId: number }) => {

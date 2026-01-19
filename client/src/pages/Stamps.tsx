@@ -165,9 +165,24 @@ export default function Stamps() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2 justify-center py-2">
+                    {Array.from({ length: STAMPS_REQUIRED }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 ${
+                          i < progress
+                            ? 'bg-amber-500 text-white shadow-lg scale-110'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        <Stamp className="w-5 h-5" />
+                      </div>
+                    ))}
+                  </div>
+                  
                   <div className="h-3 bg-muted rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-primary transition-all duration-500"
+                      className="h-full bg-amber-500 transition-all duration-500"
                       style={{ width: `${Math.min((progress / STAMPS_REQUIRED) * 100, 100)}%` }}
                     />
                   </div>
