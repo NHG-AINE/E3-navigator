@@ -952,6 +952,82 @@ ${conferenceContext}`;
     }
   });
 
+  // Create a new booth (admin)
+  app.post("/api/admin/booths", async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      if (!name || typeof name !== 'string' || name.trim().length === 0) {
+        return res.status(400).json({ message: "Booth name is required" });
+      }
+      
+      const qrCode = `booth_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+      const [newBooth] = await db.insert(booths).values({
+        name: name.trim(),
+        description: description?.trim() || null,
+        qrCode,
+      }).returning();
+      
+      res.json(newBooth);
+    } catch (error) {
+      console.error("Error creating booth:", error);
+      res.status(500).json({ message: "Failed to create booth" });
+    }
+  });
+
+  // Update a booth (admin)
+  app.put("/api/admin/booths/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, description } = req.body;
+      
+      if (!name || typeof name !== 'string' || name.trim().length === 0) {
+        return res.status(400).json({ message: "Booth name is required" });
+      }
+      
+      const [updatedBooth] = await db.update(booths)
+        .set({ 
+          name: name.trim(), 
+          description: description?.trim() || null 
+        })
+        .where(eq(booths.id, parseInt(id)))
+        .returning();
+      
+      if (!updatedBooth) {
+        return res.status(404).json({ message: "Booth not found" });
+      }
+      
+      res.json(updatedBooth);
+    } catch (error) {
+      console.error("Error updating booth:", error);
+      res.status(500).json({ message: "Failed to update booth" });
+    }
+  });
+
+  // Delete a booth (admin)
+  app.delete("/api/admin/booths/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const boothId = parseInt(id);
+      
+      // Delete related stamps first
+      await db.delete(boothStamps).where(eq(boothStamps.boothId, boothId));
+      
+      // Delete the booth
+      const [deletedBooth] = await db.delete(booths)
+        .where(eq(booths.id, boothId))
+        .returning();
+      
+      if (!deletedBooth) {
+        return res.status(404).json({ message: "Booth not found" });
+      }
+      
+      res.json({ success: true, message: "Booth deleted" });
+    } catch (error) {
+      console.error("Error deleting booth:", error);
+      res.status(500).json({ message: "Failed to delete booth" });
+    }
+  });
+
   // Get stamps for a visitor by email
   app.get("/api/stamps/:visitorEmail", async (req, res) => {
     try {

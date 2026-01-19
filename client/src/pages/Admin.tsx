@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home, Gift } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home, Gift, Plus, Pencil } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -162,14 +162,82 @@ function BoothsAdminTab() {
   const boothQrRef = useRef<SVGSVGElement>(null);
   const [selectedBooth, setSelectedBooth] = useState<Booth | null>(null);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editingBooth, setEditingBooth] = useState<Booth | null>(null);
+  const [boothName, setBoothName] = useState("");
+  const [boothDescription, setBoothDescription] = useState("");
 
-  const { data: booths, isLoading: boothsLoading } = useQuery<Booth[]>({
+  const { data: booths, isLoading: boothsLoading, refetch: refetchBooths } = useQuery<Booth[]>({
     queryKey: ['/api/booths'],
   });
 
   const { data: redemptions, isLoading: redemptionsLoading } = useQuery<Redemption[]>({
     queryKey: ['/api/admin/redemptions'],
   });
+
+  const createBoothMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string }) => {
+      const res = await apiRequest('POST', '/api/admin/booths', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth created successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+      setAddDialogOpen(false);
+      setBoothName("");
+      setBoothDescription("");
+    },
+    onError: () => {
+      toast({ title: "Failed to create booth", variant: "destructive" });
+    },
+  });
+
+  const updateBoothMutation = useMutation({
+    mutationFn: async ({ id, name, description }: { id: number; name: string; description: string }) => {
+      const res = await apiRequest('PUT', `/api/admin/booths/${id}`, { name, description });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth updated successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+      setEditDialogOpen(false);
+      setEditingBooth(null);
+      setBoothName("");
+      setBoothDescription("");
+    },
+    onError: () => {
+      toast({ title: "Failed to update booth", variant: "destructive" });
+    },
+  });
+
+  const deleteBoothMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/admin/booths/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth deleted successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete booth", variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = (booth: Booth, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingBooth(booth);
+    setBoothName(booth.name);
+    setBoothDescription(booth.description || "");
+    setEditDialogOpen(true);
+  };
+
+  const openAddDialog = () => {
+    setBoothName("");
+    setBoothDescription("");
+    setAddDialogOpen(true);
+  };
 
   const copyBoothQrToClipboard = async () => {
     if (!boothQrRef.current) return;
@@ -224,7 +292,13 @@ function BoothsAdminTab() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-semibold">Booth Stamps & Redemptions</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Booth Stamps & Redemptions</h2>
+        <Button onClick={openAddDialog} data-testid="button-add-booth">
+          <Plus className="w-4 h-4 mr-2" />
+          Add Booth
+        </Button>
+      </div>
       
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
@@ -234,7 +308,7 @@ function BoothsAdminTab() {
               Booths ({booths?.length || 0})
             </CardTitle>
             <CardDescription>
-              Click on a booth to view its QR code for stamp collection
+              Click QR icon to view code, edit icon to rename, trash to delete
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -242,27 +316,67 @@ function BoothsAdminTab() {
               <div className="flex justify-center py-4">
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
+            ) : booths?.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No booths yet. Add one to get started.</p>
             ) : (
               <div className="space-y-2 max-h-[400px] overflow-y-auto">
                 {booths?.map((booth) => (
                   <div
                     key={booth.id}
-                    className="flex items-center justify-between p-3 rounded-lg border hover-elevate cursor-pointer"
-                    onClick={() => {
-                      setSelectedBooth(booth);
-                      setQrDialogOpen(true);
-                    }}
+                    className="flex items-center justify-between p-3 rounded-lg border"
                     data-testid={`booth-item-${booth.id}`}
                   >
-                    <div>
-                      <p className="font-medium">{booth.name}</p>
+                    <div className="flex-1 min-w-0 mr-2">
+                      <p className="font-medium truncate">{booth.name}</p>
                       {booth.description && (
                         <p className="text-sm text-muted-foreground line-clamp-1">{booth.description}</p>
                       )}
                     </div>
-                    <Button variant="ghost" size="icon">
-                      <QrCode className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => {
+                          setSelectedBooth(booth);
+                          setQrDialogOpen(true);
+                        }}
+                        data-testid={`button-qr-${booth.id}`}
+                      >
+                        <QrCode className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={(e) => openEditDialog(booth, e)}
+                        data-testid={`button-edit-${booth.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="icon" data-testid={`button-delete-${booth.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Booth?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete "{booth.name}" and all associated stamp records. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction 
+                              onClick={() => deleteBoothMutation.mutate(booth.id)}
+                              className="bg-destructive text-destructive-foreground"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -347,6 +461,106 @@ function BoothsAdminTab() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="w-5 h-5" />
+              Add New Booth
+            </DialogTitle>
+            <DialogDescription>
+              Create a new booth for stamp collection
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-booth-name">Booth Name</Label>
+              <Input
+                id="new-booth-name"
+                value={boothName}
+                onChange={(e) => setBoothName(e.target.value)}
+                placeholder="Enter booth name"
+                data-testid="input-new-booth-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-booth-description">Description (optional)</Label>
+              <Input
+                id="new-booth-description"
+                value={boothDescription}
+                onChange={(e) => setBoothDescription(e.target.value)}
+                placeholder="Enter description"
+                data-testid="input-new-booth-description"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => createBoothMutation.mutate({ name: boothName, description: boothDescription })}
+              disabled={!boothName.trim() || createBoothMutation.isPending}
+              data-testid="button-confirm-add-booth"
+            >
+              {createBoothMutation.isPending ? "Creating..." : "Add Booth"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              Edit Booth
+            </DialogTitle>
+            <DialogDescription>
+              Update booth name or description
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-booth-name">Booth Name</Label>
+              <Input
+                id="edit-booth-name"
+                value={boothName}
+                onChange={(e) => setBoothName(e.target.value)}
+                placeholder="Enter booth name"
+                data-testid="input-edit-booth-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-booth-description">Description (optional)</Label>
+              <Input
+                id="edit-booth-description"
+                value={boothDescription}
+                onChange={(e) => setBoothDescription(e.target.value)}
+                placeholder="Enter description"
+                data-testid="input-edit-booth-description"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => editingBooth && updateBoothMutation.mutate({ 
+                id: editingBooth.id, 
+                name: boothName, 
+                description: boothDescription 
+              })}
+              disabled={!boothName.trim() || updateBoothMutation.isPending}
+              data-testid="button-confirm-edit-booth"
+            >
+              {updateBoothMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

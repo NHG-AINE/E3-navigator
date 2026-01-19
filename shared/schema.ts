@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pgTable, varchar, text, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, text, integer, boolean, timestamp, index, serial } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -179,10 +179,11 @@ export const chatMessageRequestSchema = z.object({
 
 export type ChatMessageRequest = z.infer<typeof chatMessageRequestSchema>;
 
-// Booth Stamps & Prize Redemption (matching existing DB schema)
+// Booth Stamps & Prize Redemption
 export const booths = pgTable("booths", {
-  id: integer("id").primaryKey(),
+  id: serial("id").primaryKey(),
   name: varchar("name").notNull(),
+  description: varchar("description"),
   qrCode: varchar("qr_code"),
   createdAt: timestamp("created_at").defaultNow(),
 });
