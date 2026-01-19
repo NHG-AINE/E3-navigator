@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home, Stamp, Gift, Plus, Pencil } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -138,6 +138,477 @@ interface CheckInItem {
     checkedOutAt?: string;
   };
   attendee: AttendeeItem;
+}
+
+interface Booth {
+  id: number;
+  name: string;
+  qrCode: string;
+  createdAt?: string;
+}
+
+interface BoothStats {
+  booths: (Booth & { stampCount: number })[];
+  totalStamps: number;
+  uniqueVisitors: number;
+  totalRedemptions: number;
+}
+
+interface Redemption {
+  id: string;
+  workEmail: string;
+  visitorName: string;
+  stampCount: number;
+  redeemedAt: string;
+}
+
+function BoothsManagement() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [newBoothName, setNewBoothName] = useState("");
+  const [editingBooth, setEditingBooth] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [selectedBooth, setSelectedBooth] = useState<Booth | null>(null);
+  const boothQrRef = useRef<SVGSVGElement>(null);
+  const baseUrl = window.location.origin;
+
+  const { data: boothStats, isLoading, refetch } = useQuery<BoothStats>({
+    queryKey: ['/api/admin/booths/stats'],
+  });
+
+  const { data: redemptions } = useQuery<Redemption[]>({
+    queryKey: ['/api/admin/redemptions'],
+  });
+
+  const createBoothMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await apiRequest('POST', '/api/admin/booths', { name });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth created successfully" });
+      setNewBoothName("");
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/booths/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to create booth", variant: "destructive" });
+    },
+  });
+
+  const updateBoothMutation = useMutation({
+    mutationFn: async ({ id, name }: { id: number; name: string }) => {
+      const res = await apiRequest('PATCH', `/api/admin/booths/${id}`, { name });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth updated" });
+      setEditingBooth(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/booths/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to update booth", variant: "destructive" });
+    },
+  });
+
+  const deleteBoothMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('DELETE', `/api/admin/booths/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth deleted" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/booths/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/booths'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete booth", variant: "destructive" });
+    },
+  });
+
+  const resetBoothDataMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('DELETE', '/api/admin/reset/booths');
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Booth data reset successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/booths/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/redemptions'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to reset booth data", variant: "destructive" });
+    },
+  });
+
+  const copyBoothQrCode = async () => {
+    if (!boothQrRef.current || !selectedBooth) return;
+    
+    try {
+      const svgElement = boothQrRef.current;
+      const svgData = new XMLSerializer().serializeToString(svgElement);
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        toast({ title: "Failed to copy QR code", variant: "destructive" });
+        return;
+      }
+      
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const img = new Image();
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      
+      img.onload = async () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        
+        try {
+          const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(resolve, 'image/png');
+          });
+          
+          if (blob) {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob })
+            ]);
+            toast({ title: "QR code copied to clipboard" });
+          }
+        } catch {
+          const link = document.createElement('a');
+          link.download = `booth-qr-${selectedBooth.name}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          toast({ title: "QR code downloaded" });
+        }
+      };
+      
+      img.src = url;
+    } catch {
+      toast({ title: "Failed to copy QR code", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Booth Management</h2>
+        <Button variant="outline" size="sm" onClick={() => refetch()} data-testid="button-refresh-booths">
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Stamp className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Total Stamps</p>
+                <p className="text-xl font-bold">{boothStats?.totalStamps || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-cyan-500/10 rounded-lg">
+                <Users className="w-5 h-5 text-cyan-500" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Visitors</p>
+                <p className="text-xl font-bold">{boothStats?.uniqueVisitors || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-500/10 rounded-lg">
+                <Gift className="w-5 h-5 text-green-500" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Redemptions</p>
+                <p className="text-xl font-bold">{boothStats?.totalRedemptions || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-orange-500/10 rounded-lg">
+                <QrCode className="w-5 h-5 text-orange-500" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Booths</p>
+                <p className="text-xl font-bold">{boothStats?.booths?.length || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Create New Booth</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Enter booth name"
+              value={newBoothName}
+              onChange={(e) => setNewBoothName(e.target.value)}
+              data-testid="input-new-booth-name"
+            />
+            <Button 
+              onClick={() => createBoothMutation.mutate(newBoothName)}
+              disabled={!newBoothName || createBoothMutation.isPending}
+              data-testid="button-create-booth"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Booth
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">All Booths</CardTitle>
+          <CardDescription>Manage booth names and view their QR codes</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {boothStats?.booths?.map((booth) => (
+                <div key={booth.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    {editingBooth === booth.id ? (
+                      <div className="flex items-center gap-2 flex-1">
+                        <Input
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="flex-1"
+                          data-testid={`input-edit-booth-${booth.id}`}
+                        />
+                        <Button 
+                          size="sm"
+                          onClick={() => updateBoothMutation.mutate({ id: booth.id, name: editName })}
+                          disabled={updateBoothMutation.isPending}
+                        >
+                          Save
+                        </Button>
+                        <Button 
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditingBooth(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{booth.name}</p>
+                          <p className="text-sm text-muted-foreground">{booth.stampCount} stamps collected</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {editingBooth !== booth.id && (
+                    <div className="flex items-center gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => {
+                          setEditingBooth(booth.id);
+                          setEditName(booth.name);
+                        }}
+                        data-testid={`button-edit-booth-${booth.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => {
+                          setSelectedBooth(booth);
+                          setQrDialogOpen(true);
+                        }}
+                        data-testid={`button-qr-booth-${booth.id}`}
+                      >
+                        <QrCode className="w-4 h-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="icon" data-testid={`button-delete-booth-${booth.id}`}>
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete Booth?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently delete "{booth.name}" and all its stamp records. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteBoothMutation.mutate(booth.id)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {(!boothStats?.booths || boothStats.booths.length === 0) && (
+                <p className="text-center text-muted-foreground py-8">No booths created yet</p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Redemption Records</CardTitle>
+          <CardDescription>Work emails that have redeemed prizes</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {redemptions && redemptions.length > 0 ? (
+            <div className="space-y-2">
+              {redemptions.map((r) => (
+                <div key={r.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div>
+                    <p className="font-medium">{r.visitorName}</p>
+                    <p className="text-sm text-muted-foreground">{r.workEmail}</p>
+                  </div>
+                  <div className="text-right">
+                    <Badge variant="outline">{r.stampCount} stamps</Badge>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {r.redeemedAt ? new Date(r.redeemedAt).toLocaleString() : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-center text-muted-foreground py-8">No redemptions yet</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-destructive/50">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2 text-destructive">
+            <AlertTriangle className="w-4 h-4" />
+            Reset Booth Data
+          </CardTitle>
+          <CardDescription>
+            Clear all stamp collections and redemption records
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" data-testid="button-reset-booths">
+                <Trash2 className="w-4 h-4 mr-2" />
+                Reset All Stamps & Redemptions
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset All Booth Data?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete all stamp collections and redemption records. Booth configurations will be preserved.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => resetBoothDataMutation.mutate()}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Reset Data
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardContent>
+      </Card>
+
+      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Booth QR Code</DialogTitle>
+            <DialogDescription>
+              {selectedBooth?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-4">
+            {selectedBooth && (
+              <QRCodeSVG
+                ref={boothQrRef}
+                value={`${baseUrl}/booth/${selectedBooth.qrCode}`}
+                size={256}
+                level="H"
+                includeMargin
+                className="rounded-lg bg-white"
+              />
+            )}
+            <p className="text-sm text-muted-foreground text-center">
+              Attendees scan this QR code to collect a stamp from this booth.
+            </p>
+            <div className="flex flex-wrap gap-2 justify-center">
+              <Button variant="outline" onClick={copyBoothQrCode} data-testid="button-copy-booth-qr">
+                <Copy className="w-4 h-4 mr-2" />
+                Copy QR Code
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (selectedBooth) {
+                    const url = `${baseUrl}/booth/${selectedBooth.qrCode}`;
+                    navigator.clipboard.writeText(url);
+                    toast({ title: "Link copied to clipboard" });
+                  }
+                }}
+                data-testid="button-copy-booth-link"
+              >
+                Copy Link
+              </Button>
+              <Button onClick={() => setQrDialogOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
 
 export default function Admin() {
@@ -640,6 +1111,7 @@ export default function Admin() {
             <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
             <TabsTrigger value="feedback" data-testid="tab-feedback">Feedback</TabsTrigger>
             <TabsTrigger value="qa" data-testid="tab-qa">Q&A</TabsTrigger>
+            <TabsTrigger value="booths" data-testid="tab-booths">Booths</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -1343,6 +1815,10 @@ export default function Admin() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="booths" className="space-y-4">
+            <BoothsManagement />
           </TabsContent>
         </Tabs>
       </main>

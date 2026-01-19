@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pgTable, varchar, text, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, text, integer, boolean, timestamp, index, serial } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -178,3 +178,67 @@ export const chatMessageRequestSchema = z.object({
 });
 
 export type ChatMessageRequest = z.infer<typeof chatMessageRequestSchema>;
+
+// Booth Redemption System
+
+export const booths = pgTable("booths", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull(),
+  qrCode: varchar("qr_code").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const boothStamps = pgTable("booth_stamps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  visitorEmail: varchar("visitor_email").notNull(),
+  visitorName: varchar("visitor_name").notNull(),
+  boothId: integer("booth_id").notNull(),
+  collectedAt: timestamp("collected_at").defaultNow(),
+}, (table) => [
+  index("idx_stamps_visitor_email").on(table.visitorEmail),
+  index("idx_stamps_booth_id").on(table.boothId),
+]);
+
+export const redemptions = pgTable("redemptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workEmail: varchar("work_email").notNull().unique(),
+  visitorName: varchar("visitor_name").notNull(),
+  stampCount: integer("stamp_count").notNull(),
+  redeemedAt: timestamp("redeemed_at").defaultNow(),
+});
+
+export const insertBoothSchema = createInsertSchema(booths).omit({ id: true, createdAt: true });
+export const insertBoothStampSchema = createInsertSchema(boothStamps).omit({ id: true, collectedAt: true });
+export const insertRedemptionSchema = createInsertSchema(redemptions).omit({ id: true, redeemedAt: true });
+
+export type Booth = typeof booths.$inferSelect;
+export type InsertBooth = z.infer<typeof insertBoothSchema>;
+export type BoothStamp = typeof boothStamps.$inferSelect;
+export type InsertBoothStamp = z.infer<typeof insertBoothStampSchema>;
+export type Redemption = typeof redemptions.$inferSelect;
+export type InsertRedemption = z.infer<typeof insertRedemptionSchema>;
+
+export const stampRequestSchema = z.object({
+  visitorEmail: z.string().email("Invalid email address"),
+  visitorName: z.string().min(1, "Name is required"),
+  boothId: z.number().int().positive("Invalid booth ID"),
+});
+
+export const redeemRequestSchema = z.object({
+  visitorEmail: z.string().email("Invalid email address"),
+  visitorName: z.string().min(1, "Name is required"),
+  workEmail: z.string().email("Invalid work email address"),
+});
+
+export const createBoothRequestSchema = z.object({
+  name: z.string().min(1, "Booth name is required").max(100, "Booth name too long"),
+});
+
+export const updateBoothRequestSchema = z.object({
+  name: z.string().min(1, "Booth name is required").max(100, "Booth name too long"),
+});
+
+export type StampRequest = z.infer<typeof stampRequestSchema>;
+export type RedeemRequest = z.infer<typeof redeemRequestSchema>;
+export type CreateBoothRequest = z.infer<typeof createBoothRequestSchema>;
+export type UpdateBoothRequest = z.infer<typeof updateBoothRequestSchema>;
