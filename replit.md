@@ -95,13 +95,15 @@ Based on the E3 logo with vibrant colors:
 - **Pages**:
   - `/booth/:qrCode` - Stamp collection page (visitors scan QR code to access)
   - `/stamps` - View collected stamps and redemption progress
+- **Visual Stamp Progress**: Shows 5 stamp icons (collected in amber, uncollected in gray) plus progress bar
 - **API Routes**:
   - GET `/api/booths` - List all booths
   - GET `/api/booths/qr/:qrCode` - Get booth by QR code
-  - POST `/api/stamps` - Collect a stamp
-  - GET `/api/stamps/:email` - Get stamps for an email
-  - POST `/api/redemptions` - Redeem prize
-  - GET `/api/redemptions` - List all redemptions (admin)
+  - POST `/api/stamps` - Collect a stamp { visitorEmail, visitorName, boothId }
+  - GET `/api/stamps/:email` - Get stamps, progress, and redemption status
+  - POST `/api/redeem` - Redeem prize { visitorEmail, workEmail, visitorName }
+  - GET `/api/admin/redemptions` - List all redemptions (admin)
+  - DELETE `/api/admin/reset/stamps` - Reset all stamps and redemptions (admin)
 
 ## Routing Pattern
 - **Special Routes** (handled at AppContent level with useRoute): CheckIn, Admin, QADisplay, BoothScan
