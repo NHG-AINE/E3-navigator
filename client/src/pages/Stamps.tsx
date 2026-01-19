@@ -33,21 +33,19 @@ export default function Stamps() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [showRedeemDialog, setShowRedeemDialog] = useState(false);
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [workEmail, setWorkEmail] = useState("");
+  const [name, setName] = useState("");
   const [localStamps, setLocalStamps] = useState<LocalStamp[]>([]);
   const [localRedemption, setLocalRedemption] = useState<LocalRedemption | null>(null);
 
   // Load saved data from localStorage
   useEffect(() => {
-    // Load visitor info
+    // Load visitor info (work email)
     const savedVisitor = localStorage.getItem(STORAGE_KEY);
     if (savedVisitor) {
       try {
-        const { email: savedEmail, name: savedName } = JSON.parse(savedVisitor);
-        if (savedEmail) setEmail(savedEmail);
-        if (savedName) setName(savedName);
+        const { email: savedEmail } = JSON.parse(savedVisitor);
+        if (savedEmail) setWorkEmail(savedEmail);
       } catch (e) {}
     }
     
@@ -78,7 +76,7 @@ export default function Stamps() {
   });
   const stampsRequired = settingsData?.stampsRequired ?? DEFAULT_STAMPS_REQUIRED;
 
-  // Check server for redemption status if we have an email
+  // Check server for redemption status if we have a work email
   const { data: serverData } = useQuery<{
     stamps: any[];
     totalStamps: number;
@@ -86,8 +84,8 @@ export default function Stamps() {
     hasRedeemed: boolean;
     redemption?: { redeemedAt: string; workEmail: string };
   }>({
-    queryKey: ['/api/stamps', email],
-    enabled: !!email,
+    queryKey: ['/api/stamps', workEmail],
+    enabled: !!workEmail,
   });
 
   // Sync server redemption status to local
@@ -103,7 +101,7 @@ export default function Stamps() {
   }, [serverData, localRedemption]);
 
   const redeemMutation = useMutation({
-    mutationFn: async (data: { visitorEmail: string; visitorName: string; workEmail: string }) => {
+    mutationFn: async (data: { workEmail: string; visitorName: string }) => {
       const res = await apiRequest('POST', '/api/redeem', data);
       return res.json();
     },
@@ -133,14 +131,6 @@ export default function Stamps() {
   });
 
   const handleRedeem = () => {
-    if (!email || !name) {
-      toast({
-        title: "Missing Information",
-        description: "Please enter your email and name first.",
-        variant: "destructive",
-      });
-      return;
-    }
     if (!workEmail) {
       toast({
         title: "Missing Work Email",
@@ -149,14 +139,21 @@ export default function Stamps() {
       });
       return;
     }
+    if (!name) {
+      toast({
+        title: "Missing Name",
+        description: "Please enter your name.",
+        variant: "destructive",
+      });
+      return;
+    }
     
     // Save visitor info
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email: workEmail }));
     
     redeemMutation.mutate({
-      visitorEmail: email,
-      visitorName: name,
       workEmail,
+      visitorName: name,
     });
   };
 
@@ -334,34 +331,10 @@ export default function Stamps() {
               </DialogTitle>
               <DialogDescription>
                 Please enter your details to complete the redemption. 
-                Each person can only redeem one prize.
+                Each work email can only redeem one prize.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="redeem-email">Your Email</Label>
-                  <Input
-                    id="redeem-email"
-                    type="email"
-                    placeholder="Enter your email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    data-testid="input-redeem-email"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="redeem-name">Your Name</Label>
-                  <Input
-                    id="redeem-name"
-                    type="text"
-                    placeholder="Enter your name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    data-testid="input-redeem-name"
-                  />
-                </div>
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="work-email">Work Email Address</Label>
                 <Input
@@ -372,9 +345,17 @@ export default function Stamps() {
                   onChange={(e) => setWorkEmail(e.target.value)}
                   data-testid="input-work-email"
                 />
-                <p className="text-xs text-muted-foreground">
-                  This email will be used to verify your redemption and prevent duplicates.
-                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="redeem-name">Your Name</Label>
+                <Input
+                  id="redeem-name"
+                  type="text"
+                  placeholder="Enter your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  data-testid="input-redeem-name"
+                />
               </div>
             </div>
             <div className="flex justify-end gap-2">
@@ -383,7 +364,7 @@ export default function Stamps() {
               </Button>
               <Button 
                 onClick={handleRedeem} 
-                disabled={redeemMutation.isPending || !workEmail || !email || !name}
+                disabled={redeemMutation.isPending || !workEmail || !name}
                 className="bg-amber-500"
                 data-testid="button-confirm-redeem"
               >

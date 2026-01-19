@@ -216,9 +216,8 @@ export const collectStampRequestSchema = z.object({
 });
 
 export const redeemPrizeRequestSchema = z.object({
-  visitorEmail: z.string().email("Invalid email address"),
   workEmail: z.string().email("Invalid work email address"),
-  visitorName: z.string().optional(),
+  visitorName: z.string().min(1, "Name is required"),
 });
 
 export type Booth = typeof booths.$inferSelect;

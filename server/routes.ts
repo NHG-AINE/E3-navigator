@@ -1198,13 +1198,12 @@ ${conferenceContext}`;
         return res.status(400).json({ message: "Invalid redemption data", errors: parsed.error.errors });
       }
 
-      const { visitorEmail, workEmail, visitorName } = parsed.data;
-      const email = visitorEmail.toLowerCase();
-      const work = workEmail.toLowerCase();
+      const { workEmail, visitorName } = parsed.data;
+      const email = workEmail.toLowerCase();
 
-      // Check if work email already used
+      // Check if work email already used for redemption
       const existingByWorkEmail = await db.select().from(redemptions)
-        .where(eq(redemptions.workEmail, work));
+        .where(eq(redemptions.workEmail, email));
       
       if (existingByWorkEmail.length > 0) {
         return res.status(400).json({ 
@@ -1214,19 +1213,7 @@ ${conferenceContext}`;
         });
       }
 
-      // Check if visitor already redeemed
-      const existingByVisitor = await db.select().from(redemptions)
-        .where(eq(redemptions.visitorEmail, email));
-      
-      if (existingByVisitor.length > 0) {
-        return res.status(400).json({ 
-          message: "You have already redeemed a prize",
-          alreadyRedeemed: true,
-          existingRedemption: existingByVisitor[0]
-        });
-      }
-
-      // Check stamp count
+      // Check stamp count using work email
       const stamps = await db.select().from(boothStamps)
         .where(eq(boothStamps.visitorEmail, email));
       const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
@@ -1246,9 +1233,9 @@ ${conferenceContext}`;
 
       // Create redemption
       const [newRedemption] = await db.insert(redemptions).values({
-        workEmail: work,
+        workEmail: email,
         visitorEmail: email,
-        visitorName: visitorName || null,
+        visitorName: visitorName,
         stampCount: uniqueBoothIds.length,
       }).returning();
 
