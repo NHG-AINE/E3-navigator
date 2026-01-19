@@ -1864,6 +1864,7 @@ export default function Admin() {
           </TabsContent>
 
           <TabsContent value="booths" className="space-y-4">
+            <StampsRequiredSetting />
             <BoothsAdminTab />
           </TabsContent>
 
@@ -1871,7 +1872,6 @@ export default function Admin() {
             <h2 className="text-lg font-semibold">Settings & Reset Options</h2>
             
             <ChatbotToggle />
-            <StampsRequiredSetting />
             
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
