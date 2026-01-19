@@ -14,6 +14,7 @@ import Venues from "@/pages/Venues";
 import CheckIn from "@/pages/CheckIn";
 import Admin from "@/pages/Admin";
 import QADisplay from "@/pages/QADisplay";
+import Redemption from "@/pages/Redemption";
 import NotFound from "@/pages/not-found";
 
 function MainRouter() {
@@ -32,6 +33,8 @@ function AppContent() {
   const [isCheckIn] = useRoute("/checkin/:sessionId");
   const [isAdmin] = useRoute("/admin");
   const [isQADisplay] = useRoute("/qa-display/:sessionId");
+  const [isRedemptionBooth] = useRoute("/redemption/:boothId");
+  const [isRedemptionMain] = useRoute("/redemption");
 
   const stickyFooter = (
     <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
@@ -71,6 +74,15 @@ function AppContent() {
 
   if (isQADisplay) {
     return <QADisplay />;
+  }
+
+  if (isRedemptionBooth || isRedemptionMain) {
+    return (
+      <>
+        <Redemption />
+        {stickyFooter}
+      </>
+    );
   }
 
   return (
