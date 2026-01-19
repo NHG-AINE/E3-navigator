@@ -26,7 +26,6 @@ function MainRouter() {
       <Route path="/favorites" component={Favorites} />
       <Route path="/venues" component={Venues} />
       <Route path="/stamps" component={Stamps} />
-      <Route path="/booth/:qrCode" component={BoothScan} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -36,6 +35,7 @@ function AppContent() {
   const [isCheckIn] = useRoute("/checkin/:sessionId");
   const [isAdmin] = useRoute("/admin");
   const [isQADisplay] = useRoute("/qa-display/:sessionId");
+  const [isBoothScan] = useRoute("/booth/:qrCode");
 
   const stickyFooter = (
     <footer className="fixed bottom-0 left-0 right-0 bg-muted/80 backdrop-blur-sm border-t py-2 px-4 z-50">
@@ -75,6 +75,15 @@ function AppContent() {
 
   if (isQADisplay) {
     return <QADisplay />;
+  }
+
+  if (isBoothScan) {
+    return (
+      <>
+        <BoothScan />
+        {stickyFooter}
+      </>
+    );
   }
 
   return (

@@ -976,15 +976,15 @@ ${conferenceContext}`;
       const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
       const totalStamps = uniqueBoothIds.length;
       
-      // Check if already redeemed
+      // Check if already redeemed (by visitor email)
       const existingRedemption = await db.select().from(redemptions)
-        .where(eq(redemptions.workEmail, email));
+        .where(eq(redemptions.visitorEmail, email));
       
       res.json({
         stamps: stampsWithNames,
         totalStamps,
         boothIds: uniqueBoothIds,
-        canRedeem: totalStamps >= 5,
+        canRedeem: totalStamps >= 5 && existingRedemption.length === 0,
         hasRedeemed: existingRedemption.length > 0,
         redemption: existingRedemption[0] || null
       });
@@ -1092,14 +1092,26 @@ ${conferenceContext}`;
       const work = workEmail.toLowerCase();
 
       // Check if work email already used
-      const existingRedemption = await db.select().from(redemptions)
+      const existingByWorkEmail = await db.select().from(redemptions)
         .where(eq(redemptions.workEmail, work));
       
-      if (existingRedemption.length > 0) {
+      if (existingByWorkEmail.length > 0) {
         return res.status(400).json({ 
           message: "This work email has already been used to redeem a prize",
           alreadyRedeemed: true,
-          existingRedemption: existingRedemption[0]
+          existingRedemption: existingByWorkEmail[0]
+        });
+      }
+
+      // Check if visitor already redeemed
+      const existingByVisitor = await db.select().from(redemptions)
+        .where(eq(redemptions.visitorEmail, email));
+      
+      if (existingByVisitor.length > 0) {
+        return res.status(400).json({ 
+          message: "You have already redeemed a prize",
+          alreadyRedeemed: true,
+          existingRedemption: existingByVisitor[0]
         });
       }
 
@@ -1119,6 +1131,7 @@ ${conferenceContext}`;
       // Create redemption
       const [newRedemption] = await db.insert(redemptions).values({
         workEmail: work,
+        visitorEmail: email,
         visitorName: visitorName || null,
         stampCount: uniqueBoothIds.length,
       }).returning();

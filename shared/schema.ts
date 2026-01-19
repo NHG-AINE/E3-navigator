@@ -198,6 +198,7 @@ export const boothStamps = pgTable("booth_stamps", {
 export const redemptions = pgTable("redemptions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   workEmail: varchar("work_email").notNull().unique(),
+  visitorEmail: varchar("visitor_email"),
   visitorName: varchar("visitor_name"),
   stampCount: integer("stamp_count"),
   redeemedAt: timestamp("redeemed_at").defaultNow(),

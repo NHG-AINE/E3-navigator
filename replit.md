@@ -86,6 +86,28 @@ Based on the E3 logo with vibrant colors:
   - Supports multiple concurrent admin logins (localStorage-based per browser)
   - Settings tab includes reset options for: check-ins, capacity, feedback, Q&A questions, and all data
 
+## Booth Stamp Redemption System
+- **20 Default Booths**: Pre-populated with booths (Medical Simulation, AI in Healthcare, VR Lab, etc.)
+- **Stamp Collection**: Attendees scan booth QR codes to collect stamps
+- **Redemption**: After collecting 5 stamps from 5 unique booths, can redeem prizes with work email
+- **Duplicate Prevention**: Same email can only redeem once
+- **Admin Booths Tab**: Manage booths, view/copy QR codes, see redemption records
+- **Pages**:
+  - `/booth/:qrCode` - Stamp collection page (visitors scan QR code to access)
+  - `/stamps` - View collected stamps and redemption progress
+- **API Routes**:
+  - GET `/api/booths` - List all booths
+  - GET `/api/booths/qr/:qrCode` - Get booth by QR code
+  - POST `/api/stamps` - Collect a stamp
+  - GET `/api/stamps/:email` - Get stamps for an email
+  - POST `/api/redemptions` - Redeem prize
+  - GET `/api/redemptions` - List all redemptions (admin)
+
+## Routing Pattern
+- **Special Routes** (handled at AppContent level with useRoute): CheckIn, Admin, QADisplay, BoothScan
+- **Standard Routes** (in MainRouter Switch): Home, Schedule, Favorites, Venues, Stamps
+- Pages with route parameters that need useRoute to extract params must be handled at AppContent level
+
 ## Tech Stack
 - **Frontend**: React, TypeScript, Tailwind CSS, shadcn/ui, wouter
 - **Backend**: Express.js with PostgreSQL database

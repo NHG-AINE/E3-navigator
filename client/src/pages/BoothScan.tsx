@@ -12,24 +12,23 @@ import type { Booth } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
 export default function BoothScan() {
-  const [matched, params] = useRoute("/booth/:qrCode");
+  const [, params] = useRoute("/booth/:qrCode");
   const qrCode = params?.qrCode;
   const [, navigate] = useLocation();
   const { toast } = useToast();
   
-  console.log("BoothScan Debug:", { matched, params, qrCode });
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [collected, setCollected] = useState(false);
   const [totalStamps, setTotalStamps] = useState(0);
   const [canRedeem, setCanRedeem] = useState(false);
 
-  const { data: booth, isLoading, error, status, fetchStatus } = useQuery<Booth>({
+  const { data: booth, isLoading, isPending, isFetching, error } = useQuery<Booth>({
     queryKey: ['/api/booths/qr', qrCode],
     enabled: !!qrCode,
   });
   
-  console.log("BoothScan Query:", { booth, isLoading, error, status, fetchStatus, qrCode });
+  const loading = isLoading || isPending || isFetching;
 
   const collectStampMutation = useMutation({
     mutationFn: async (data: { visitorEmail: string; visitorName: string; boothId: number }) => {
@@ -88,7 +87,7 @@ export default function BoothScan() {
     });
   };
 
-  if (isLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-orange-50 to-white dark:from-slate-900 dark:to-slate-800">
         <div className="text-center">
