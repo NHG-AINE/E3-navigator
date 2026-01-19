@@ -50,6 +50,12 @@ export default function BoothScan() {
     enabled: !!qrCode,
   });
   
+  // Fetch stamps required setting
+  const { data: settingsData } = useQuery<{ stampsRequired: number }>({
+    queryKey: ['/api/settings/stamps-required'],
+  });
+  const stampsRequired = settingsData?.stampsRequired ?? 5;
+  
   const loading = isLoading || isPending || isFetching;
 
   // Check if stamp was already collected locally for this booth
@@ -61,10 +67,10 @@ export default function BoothScan() {
         setAlreadyCollectedLocally(true);
         setCollected(true);
         setTotalStamps(localStamps.length);
-        setCanRedeem(localStamps.length >= 5);
+        setCanRedeem(localStamps.length >= stampsRequired);
       }
     }
-  }, [booth]);
+  }, [booth, stampsRequired]);
 
   const getLocalStamps = (): LocalStamp[] => {
     try {
@@ -130,7 +136,7 @@ export default function BoothScan() {
         const newCount = saveLocalStamp(booth.id, booth.name);
         setCollected(true);
         setTotalStamps(newCount);
-        setCanRedeem(newCount >= 5);
+        setCanRedeem(newCount >= stampsRequired);
         saveVisitorInfo();
         toast({
           title: "Stamp Saved Locally",

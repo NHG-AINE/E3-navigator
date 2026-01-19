@@ -1087,15 +1087,19 @@ ${conferenceContext}`;
       const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
       const totalStamps = uniqueBoothIds.length;
       
-      // Check if already redeemed (by visitor email)
+      // Check if already redeemed (by work email - since work email is used for both)
       const existingRedemption = await db.select().from(redemptions)
-        .where(eq(redemptions.visitorEmail, email));
+        .where(eq(redemptions.workEmail, email));
+      
+      // Get required stamps from settings
+      const [stampsSetting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_required"));
+      const stampsRequired = stampsSetting ? parseInt(stampsSetting.value) : 5;
       
       res.json({
         stamps: stampsWithNames,
         totalStamps,
         boothIds: uniqueBoothIds,
-        canRedeem: totalStamps >= 5 && existingRedemption.length === 0,
+        canRedeem: totalStamps >= stampsRequired && existingRedemption.length === 0,
         hasRedeemed: existingRedemption.length > 0,
         redemption: existingRedemption[0] || null
       });
@@ -1148,13 +1152,17 @@ ${conferenceContext}`;
         .where(eq(boothStamps.visitorEmail, email));
       const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
 
+      // Get required stamps from settings
+      const [stampsSetting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_required"));
+      const stampsRequired = stampsSetting ? parseInt(stampsSetting.value) : 5;
+      
       res.json({ 
         success: true, 
         stamp: newStamp,
         totalStamps: uniqueBoothIds.length,
         uniqueCount: uniqueBoothIds.length,
         boothName: booth.name,
-        canRedeem: uniqueBoothIds.length >= 5
+        canRedeem: uniqueBoothIds.length >= stampsRequired
       });
     } catch (error) {
       console.error("Error collecting stamp:", error);
@@ -1177,10 +1185,14 @@ ${conferenceContext}`;
       const existingRedemption = await db.select().from(redemptions)
         .where(eq(redemptions.workEmail, email));
 
+      // Get required stamps from settings
+      const [stampsSetting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_required"));
+      const stampsRequired = stampsSetting ? parseInt(stampsSetting.value) : 5;
+      
       res.json({
         uniqueCount: uniqueBoothIds.length,
         boothIds: uniqueBoothIds,
-        canRedeem: uniqueBoothIds.length >= 5,
+        canRedeem: uniqueBoothIds.length >= stampsRequired,
         hasRedeemed: existingRedemption.length > 0,
         redemption: existingRedemption[0] || null
       });
