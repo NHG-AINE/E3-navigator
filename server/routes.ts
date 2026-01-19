@@ -1254,6 +1254,99 @@ ${conferenceContext}`;
     }
   });
 
+  // Admin: Get booth statistics (visitor counts per booth)
+  app.get("/api/admin/booth-stats", isAdmin, async (req, res) => {
+    try {
+      const allBooths = await db.select().from(booths);
+      const allStamps = await db.select().from(boothStamps);
+      
+      // Count unique visitors per booth
+      const boothStats = allBooths.map(booth => {
+        const boothStampsForBooth = allStamps.filter(s => s.boothId === booth.id);
+        const uniqueVisitors = new Set(boothStampsForBooth.map(s => s.visitorEmail)).size;
+        return {
+          boothId: booth.id,
+          boothName: booth.name,
+          qrCode: booth.qrCode,
+          uniqueVisitors,
+          totalScans: boothStampsForBooth.length,
+        };
+      });
+      
+      const totalUniqueVisitors = new Set(allStamps.map(s => s.visitorEmail)).size;
+      const allRedemptions = await db.select().from(redemptions);
+      
+      res.json({
+        booths: boothStats,
+        totalUniqueVisitors,
+        totalRedemptions: allRedemptions.length,
+        totalStamps: allStamps.length,
+      });
+    } catch (error) {
+      console.error("Error fetching booth stats:", error);
+      res.status(500).json({ message: "Failed to fetch booth statistics" });
+    }
+  });
+
+  // Admin: Export booth visitors as CSV
+  app.get("/api/admin/booth-visitors/:boothId/export", isAdmin, async (req, res) => {
+    try {
+      const boothId = parseInt(req.params.boothId);
+      const booth = await db.select().from(booths).where(eq(booths.id, boothId));
+      
+      if (booth.length === 0) {
+        return res.status(404).json({ message: "Booth not found" });
+      }
+      
+      const stamps = await db.select().from(boothStamps)
+        .where(eq(boothStamps.boothId, boothId))
+        .orderBy(desc(boothStamps.collectedAt));
+      
+      // Generate CSV content
+      const csvHeader = "Visitor Email,Visitor Name,Collected At\n";
+      const csvRows = stamps.map(s => 
+        `"${s.visitorEmail}","${s.visitorName || ''}","${new Date(s.collectedAt!).toISOString()}"`
+      ).join("\n");
+      
+      const csvContent = csvHeader + csvRows;
+      const filename = `booth_${booth[0].name.replace(/[^a-zA-Z0-9]/g, '_')}_visitors.csv`;
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(csvContent);
+    } catch (error) {
+      console.error("Error exporting booth visitors:", error);
+      res.status(500).json({ message: "Failed to export booth visitors" });
+    }
+  });
+
+  // Admin: Export all booth visitors as CSV
+  app.get("/api/admin/all-visitors/export", isAdmin, async (req, res) => {
+    try {
+      const allBooths = await db.select().from(booths);
+      const allStamps = await db.select().from(boothStamps)
+        .orderBy(desc(boothStamps.collectedAt));
+      
+      // Create booth name lookup
+      const boothMap = new Map(allBooths.map(b => [b.id, b.name]));
+      
+      // Generate CSV content
+      const csvHeader = "Booth Name,Visitor Email,Visitor Name,Collected At\n";
+      const csvRows = allStamps.map(s => 
+        `"${boothMap.get(s.boothId) || 'Unknown'}","${s.visitorEmail}","${s.visitorName || ''}","${new Date(s.collectedAt!).toISOString()}"`
+      ).join("\n");
+      
+      const csvContent = csvHeader + csvRows;
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="all_booth_visitors.csv"');
+      res.send(csvContent);
+    } catch (error) {
+      console.error("Error exporting all visitors:", error);
+      res.status(500).json({ message: "Failed to export visitors" });
+    }
+  });
+
   // Admin: Reset stamps and redemptions
   app.delete("/api/admin/reset/stamps", isAdmin, async (req, res) => {
     try {

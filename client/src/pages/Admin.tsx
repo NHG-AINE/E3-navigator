@@ -156,6 +156,21 @@ interface Redemption {
   redeemedAt: string;
 }
 
+interface BoothStats {
+  boothId: number;
+  boothName: string;
+  qrCode: string;
+  uniqueVisitors: number;
+  totalScans: number;
+}
+
+interface BoothStatsResponse {
+  booths: BoothStats[];
+  totalUniqueVisitors: number;
+  totalRedemptions: number;
+  totalStamps: number;
+}
+
 function BoothsAdminTab() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -167,6 +182,7 @@ function BoothsAdminTab() {
   const [editingBooth, setEditingBooth] = useState<Booth | null>(null);
   const [boothName, setBoothName] = useState("");
   const [boothDescription, setBoothDescription] = useState("");
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const { data: booths, isLoading: boothsLoading, refetch: refetchBooths } = useQuery<Booth[]>({
     queryKey: ['/api/booths'],
@@ -175,6 +191,47 @@ function BoothsAdminTab() {
   const { data: redemptions, isLoading: redemptionsLoading } = useQuery<Redemption[]>({
     queryKey: ['/api/admin/redemptions'],
   });
+
+  const { data: boothStats, isLoading: statsLoading } = useQuery<BoothStatsResponse>({
+    queryKey: ['/api/admin/booth-stats'],
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('DELETE', '/api/admin/reset/stamps');
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "All booth data has been reset" });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/booth-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/redemptions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/stamps'] });
+      setResetDialogOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Failed to reset booth data", variant: "destructive" });
+    },
+  });
+
+  const downloadBoothVisitors = (boothId: number, boothName: string) => {
+    const link = document.createElement('a');
+    link.href = `/api/admin/booth-visitors/${boothId}/export`;
+    link.download = `booth_${boothName.replace(/[^a-zA-Z0-9]/g, '_')}_visitors.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({ title: `Downloading visitors for ${boothName}` });
+  };
+
+  const downloadAllVisitors = () => {
+    const link = document.createElement('a');
+    link.href = '/api/admin/all-visitors/export';
+    link.download = 'all_booth_visitors.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({ title: "Downloading all booth visitors" });
+  };
 
   const createBoothMutation = useMutation({
     mutationFn: async (data: { name: string; description: string }) => {
@@ -292,23 +349,165 @@ function BoothsAdminTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Booth Stamps & Redemptions</h2>
-        <Button onClick={openAddDialog} data-testid="button-add-booth">
-          <Plus className="w-4 h-4 mr-2" />
-          Add Booth
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={downloadAllVisitors} data-testid="button-export-all">
+            <Download className="w-4 h-4 mr-2" />
+            Export All
+          </Button>
+          <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" data-testid="button-reset-booth-data">
+                <Trash2 className="w-4 h-4 mr-2" />
+                Reset All
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset All Booth Data?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete ALL stamp records and redemptions. This action cannot be undone. Booth definitions will remain.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => resetMutation.mutate()}
+                  className="bg-destructive text-destructive-foreground"
+                  disabled={resetMutation.isPending}
+                >
+                  {resetMutation.isPending ? "Resetting..." : "Reset All Data"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button onClick={openAddDialog} data-testid="button-add-booth">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Booth
+          </Button>
+        </div>
+      </div>
+
+      {/* Analytics Summary Cards */}
+      <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-primary">{boothStats?.totalUniqueVisitors || 0}</p>
+              <p className="text-sm text-muted-foreground">Unique Visitors</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-cyan-500">{boothStats?.totalStamps || 0}</p>
+              <p className="text-sm text-muted-foreground">Total Stamps</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-amber-500">{boothStats?.totalRedemptions || 0}</p>
+              <p className="text-sm text-muted-foreground">Redemptions</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-purple-500">{booths?.length || 0}</p>
+              <p className="text-sm text-muted-foreground">Active Booths</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
       
+      {/* Booth Analytics Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-primary" />
+            Booth Visitor Analytics
+          </CardTitle>
+          <CardDescription>
+            Click Export to download visitor list for each booth
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {statsLoading ? (
+            <div className="flex justify-center py-4">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : boothStats?.booths?.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No booth data yet</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2 font-medium">Booth Name</th>
+                    <th className="text-center p-2 font-medium">Visitors</th>
+                    <th className="text-center p-2 font-medium">Total Scans</th>
+                    <th className="text-right p-2 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {boothStats?.booths?.map((stat) => (
+                    <tr key={stat.boothId} className="border-b hover-elevate">
+                      <td className="p-2">{stat.boothName}</td>
+                      <td className="text-center p-2">
+                        <Badge variant="secondary">{stat.uniqueVisitors}</Badge>
+                      </td>
+                      <td className="text-center p-2 text-muted-foreground">{stat.totalScans}</td>
+                      <td className="text-right p-2">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => downloadBoothVisitors(stat.boothId, stat.boothName)}
+                            data-testid={`button-export-${stat.boothId}`}
+                            disabled={stat.uniqueVisitors === 0}
+                          >
+                            <Download className="w-4 h-4 mr-1" />
+                            Export
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => {
+                              const booth = booths?.find(b => b.id === stat.boothId);
+                              if (booth) {
+                                setSelectedBooth(booth);
+                                setQrDialogOpen(true);
+                              }
+                            }}
+                            data-testid={`button-analytics-qr-${stat.boothId}`}
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <QrCode className="w-4 h-4 text-primary" />
-              Booths ({booths?.length || 0})
+              Manage Booths ({booths?.length || 0})
             </CardTitle>
             <CardDescription>
-              Click QR icon to view code, edit icon to rename, trash to delete
+              Click icons to view QR, edit, or delete booths
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -409,12 +608,12 @@ function BoothsAdminTab() {
                     className="p-3 rounded-lg border bg-green-500/5"
                     data-testid={`redemption-item-${redemption.id}`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium">{redemption.visitorName || redemption.visitorEmail || 'Unknown'}</p>
-                        <p className="text-sm text-muted-foreground">{redemption.workEmail}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{redemption.visitorName || redemption.visitorEmail || 'Unknown'}</p>
+                        <p className="text-sm text-muted-foreground truncate">{redemption.workEmail}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right flex-shrink-0">
                         <Badge variant="secondary">{redemption.stampCount} stamps</Badge>
                         <p className="text-xs text-muted-foreground mt-1">
                           {new Date(redemption.redeemedAt).toLocaleDateString()}
