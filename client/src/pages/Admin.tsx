@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home } from "lucide-react";
+import { Users, Calendar, CheckCircle, BarChart3, LogOut, QrCode, Settings, RefreshCw, Clock, Loader2, Lock, ArrowLeft, Trash2, AlertTriangle, Download, Star, MessageSquare, MessageCircle, Copy, Home, Gift } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { sessions, tracks, venues } from "@shared/conferenceData";
@@ -138,6 +138,219 @@ interface CheckInItem {
     checkedOutAt?: string;
   };
   attendee: AttendeeItem;
+}
+
+interface Booth {
+  id: number;
+  name: string;
+  description: string | null;
+  qrCode: string;
+}
+
+interface Redemption {
+  id: number;
+  workEmail: string;
+  visitorEmail: string | null;
+  visitorName: string | null;
+  stampCount: number;
+  redeemedAt: string;
+}
+
+function BoothsAdminTab() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const boothQrRef = useRef<SVGSVGElement>(null);
+  const [selectedBooth, setSelectedBooth] = useState<Booth | null>(null);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+
+  const { data: booths, isLoading: boothsLoading } = useQuery<Booth[]>({
+    queryKey: ['/api/booths'],
+  });
+
+  const { data: redemptions, isLoading: redemptionsLoading } = useQuery<Redemption[]>({
+    queryKey: ['/api/admin/redemptions'],
+  });
+
+  const copyBoothQrToClipboard = async () => {
+    if (!boothQrRef.current) return;
+    
+    try {
+      const svgElement = boothQrRef.current;
+      const svgData = new XMLSerializer().serializeToString(svgElement);
+      
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        toast({ title: "Failed to copy QR code", variant: "destructive" });
+        return;
+      }
+      
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const img = new Image();
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      
+      img.onload = async () => {
+        ctx.drawImage(img, 30, 30, 240, 240);
+        URL.revokeObjectURL(url);
+        
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            toast({ title: "Failed to copy QR code", variant: "destructive" });
+            return;
+          }
+          
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob })
+            ]);
+            toast({ title: "QR code copied to clipboard" });
+          } catch {
+            toast({ title: "Failed to copy - try downloading instead", variant: "destructive" });
+          }
+        }, 'image/png');
+      };
+      
+      img.src = url;
+    } catch (error) {
+      toast({ title: "Failed to copy QR code", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-lg font-semibold">Booth Stamps & Redemptions</h2>
+      
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-primary" />
+              Booths ({booths?.length || 0})
+            </CardTitle>
+            <CardDescription>
+              Click on a booth to view its QR code for stamp collection
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {boothsLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {booths?.map((booth) => (
+                  <div
+                    key={booth.id}
+                    className="flex items-center justify-between p-3 rounded-lg border hover-elevate cursor-pointer"
+                    onClick={() => {
+                      setSelectedBooth(booth);
+                      setQrDialogOpen(true);
+                    }}
+                    data-testid={`booth-item-${booth.id}`}
+                  >
+                    <div>
+                      <p className="font-medium">{booth.name}</p>
+                      {booth.description && (
+                        <p className="text-sm text-muted-foreground line-clamp-1">{booth.description}</p>
+                      )}
+                    </div>
+                    <Button variant="ghost" size="icon">
+                      <QrCode className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Gift className="w-4 h-4 text-amber-500" />
+              Redemptions ({redemptions?.length || 0})
+            </CardTitle>
+            <CardDescription>
+              Prize redemption records
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {redemptionsLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            ) : redemptions?.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No redemptions yet</p>
+            ) : (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {redemptions?.map((redemption) => (
+                  <div
+                    key={redemption.id}
+                    className="p-3 rounded-lg border bg-green-500/5"
+                    data-testid={`redemption-item-${redemption.id}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">{redemption.visitorName || redemption.visitorEmail || 'Unknown'}</p>
+                        <p className="text-sm text-muted-foreground">{redemption.workEmail}</p>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="secondary">{redemption.stampCount} stamps</Badge>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(redemption.redeemedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="w-5 h-5" />
+              Booth QR Code
+            </DialogTitle>
+            <DialogDescription>
+              {selectedBooth?.name}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedBooth && (
+            <div className="flex flex-col items-center gap-4">
+              <div className="p-4 bg-white rounded-lg">
+                <QRCodeSVG
+                  ref={boothQrRef}
+                  value={`${window.location.origin}/booth/${selectedBooth.qrCode}`}
+                  size={240}
+                  level="H"
+                />
+              </div>
+              <p className="text-sm text-muted-foreground text-center">
+                Attendees scan this to collect a stamp from this booth
+              </p>
+              <div className="flex gap-2">
+                <Button onClick={copyBoothQrToClipboard} data-testid="button-copy-booth-qr">
+                  <Copy className="w-4 h-4 mr-2" />
+                  Copy QR Code
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
 
 export default function Admin() {
@@ -640,6 +853,7 @@ export default function Admin() {
             <TabsTrigger value="checkins" data-testid="tab-checkins">Session Check-ins</TabsTrigger>
             <TabsTrigger value="feedback" data-testid="tab-feedback">Feedback</TabsTrigger>
             <TabsTrigger value="qa" data-testid="tab-qa">Q&A</TabsTrigger>
+            <TabsTrigger value="booths" data-testid="tab-booths">Booths</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -1128,6 +1342,10 @@ export default function Admin() {
                 </div>
               </DialogContent>
             </Dialog>
+          </TabsContent>
+
+          <TabsContent value="booths" className="space-y-4">
+            <BoothsAdminTab />
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-4">

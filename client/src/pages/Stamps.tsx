@@ -181,32 +181,30 @@ export default function Stamps() {
                     Your Progress
                   </CardTitle>
                   <Badge variant={progress >= STAMPS_REQUIRED ? "default" : "secondary"}>
-                    {progress} / {STAMPS_REQUIRED} stamps
+                    {progress} / {totalBooths} booths visited
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2 justify-center py-2">
-                    {Array.from({ length: STAMPS_REQUIRED }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 ${
-                          i < progress
-                            ? 'bg-amber-500 text-white shadow-lg scale-110'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        <Stamp className="w-5 h-5" />
-                      </div>
-                    ))}
+                  <div className="text-center mb-2">
+                    <p className="text-sm text-muted-foreground">
+                      {progress >= STAMPS_REQUIRED 
+                        ? "You've collected enough stamps to redeem a prize!" 
+                        : `Collect ${STAMPS_REQUIRED - progress} more to unlock prize redemption`}
+                    </p>
                   </div>
                   
                   <div className="h-3 bg-muted rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-amber-500 transition-all duration-500"
-                      style={{ width: `${Math.min((progress / STAMPS_REQUIRED) * 100, 100)}%` }}
+                      style={{ width: `${(progress / totalBooths) * 100}%` }}
                     />
+                  </div>
+                  
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>{progress} collected</span>
+                    <span>{totalBooths} total booths</span>
                   </div>
 
                   {hasRedeemed ? (
