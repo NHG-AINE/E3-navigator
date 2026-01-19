@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,6 +11,15 @@ import { apiRequest } from "@/lib/queryClient";
 import type { Booth } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
+const STORAGE_KEY = "e3_stamp_visitor";
+const LOCAL_STAMPS_KEY = "e3_local_stamps";
+
+interface LocalStamp {
+  boothId: number;
+  boothName: string;
+  collectedAt: string;
+}
+
 export default function BoothScan() {
   const [, params] = useRoute("/booth/:qrCode");
   const qrCode = params?.qrCode;
@@ -22,6 +31,21 @@ export default function BoothScan() {
   const [collected, setCollected] = useState(false);
   const [totalStamps, setTotalStamps] = useState(0);
   const [canRedeem, setCanRedeem] = useState(false);
+  const [alreadyCollectedLocally, setAlreadyCollectedLocally] = useState(false);
+
+  // Load saved visitor info from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const { email: savedEmail, name: savedName } = JSON.parse(saved);
+        if (savedEmail) setEmail(savedEmail);
+        if (savedName) setName(savedName);
+      } catch (e) {
+        // Invalid saved data, ignore
+      }
+    }
+  }, []);
 
   const { data: booth, isLoading, isPending, isFetching, error } = useQuery<Booth>({
     queryKey: ['/api/booths/qr', qrCode],
@@ -30,18 +54,68 @@ export default function BoothScan() {
   
   const loading = isLoading || isPending || isFetching;
 
+  // Check if stamp was already collected locally for this booth
+  useEffect(() => {
+    if (booth) {
+      const localStamps = getLocalStamps();
+      const alreadyHas = localStamps.some(s => s.boothId === booth.id);
+      if (alreadyHas) {
+        setAlreadyCollectedLocally(true);
+        setCollected(true);
+        setTotalStamps(localStamps.length);
+        setCanRedeem(localStamps.length >= 5);
+      }
+    }
+  }, [booth]);
+
+  const getLocalStamps = (): LocalStamp[] => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STAMPS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const saveLocalStamp = (boothId: number, boothName: string) => {
+    const stamps = getLocalStamps();
+    if (!stamps.some(s => s.boothId === boothId)) {
+      stamps.push({
+        boothId,
+        boothName,
+        collectedAt: new Date().toISOString(),
+      });
+      localStorage.setItem(LOCAL_STAMPS_KEY, JSON.stringify(stamps));
+    }
+    return stamps.length;
+  };
+
+  const saveVisitorInfo = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
+  };
+
   const collectStampMutation = useMutation({
     mutationFn: async (data: { visitorEmail: string; visitorName: string; boothId: number }) => {
       const res = await apiRequest('POST', '/api/stamps', data);
       return res.json();
     },
     onSuccess: (data) => {
+      // Save visitor info
+      saveVisitorInfo();
+      
+      // Save stamp locally
+      if (booth) {
+        saveLocalStamp(booth.id, booth.name);
+      }
+      
       if (data.alreadyCollected) {
         toast({
           title: "Already Collected",
           description: "You've already collected a stamp from this booth.",
-          variant: "destructive",
         });
+        setCollected(true);
+        setTotalStamps(data.totalStamps);
+        setCanRedeem(data.canRedeem);
       } else {
         setCollected(true);
         setTotalStamps(data.totalStamps);
@@ -53,17 +127,16 @@ export default function BoothScan() {
       }
     },
     onError: (error: any) => {
-      if (error.message?.includes("already collected")) {
+      // Even if server fails, save locally
+      if (booth) {
+        const newCount = saveLocalStamp(booth.id, booth.name);
         setCollected(true);
+        setTotalStamps(newCount);
+        setCanRedeem(newCount >= 5);
+        saveVisitorInfo();
         toast({
-          title: "Already Collected",
-          description: "You've already collected a stamp from this booth.",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: error.message || "Could not collect stamp. Please try again.",
-          variant: "destructive",
+          title: "Stamp Saved Locally",
+          description: "Your stamp has been saved. It will sync when you have a connection.",
         });
       }
     },
@@ -137,8 +210,10 @@ export default function BoothScan() {
                 <div className="flex items-center justify-center gap-2 p-4 bg-green-500/10 rounded-lg border border-green-500/20">
                   <CheckCircle className="w-8 h-8 text-green-500" />
                   <div className="text-left">
-                    <p className="font-medium text-green-700 dark:text-green-400">Stamp Collected!</p>
-                    <p className="text-sm text-muted-foreground">You now have {totalStamps} stamp(s)</p>
+                    <p className="font-medium text-green-700 dark:text-green-400">
+                      {alreadyCollectedLocally ? "Already Collected!" : "Stamp Collected!"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">You have {totalStamps} stamp(s)</p>
                   </div>
                 </div>
 

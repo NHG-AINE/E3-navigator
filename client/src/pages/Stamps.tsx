@@ -6,57 +6,70 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Stamp, Gift, CheckCircle, Search, Sparkles } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Stamp, Gift, CheckCircle, Sparkles, QrCode } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Booth, BoothStamp, Redemption } from "@shared/schema";
+import type { Booth, Redemption } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
 const STAMPS_REQUIRED = 5;
 const STORAGE_KEY = "e3_stamp_visitor";
+const LOCAL_STAMPS_KEY = "e3_local_stamps";
+const REDEMPTION_KEY = "e3_redemption";
+
+interface LocalStamp {
+  boothId: number;
+  boothName: string;
+  collectedAt: string;
+}
+
+interface LocalRedemption {
+  workEmail: string;
+  redeemedAt: string;
+}
 
 export default function Stamps() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const [showRedeemDialog, setShowRedeemDialog] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [hasChecked, setHasChecked] = useState(false);
+  const [workEmail, setWorkEmail] = useState("");
+  const [localStamps, setLocalStamps] = useState<LocalStamp[]>([]);
+  const [localRedemption, setLocalRedemption] = useState<LocalRedemption | null>(null);
 
-  // Load saved visitor info from localStorage
+  // Load saved data from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    // Load visitor info
+    const savedVisitor = localStorage.getItem(STORAGE_KEY);
+    if (savedVisitor) {
       try {
-        const { email: savedEmail, name: savedName } = JSON.parse(saved);
+        const { email: savedEmail, name: savedName } = JSON.parse(savedVisitor);
         if (savedEmail) setEmail(savedEmail);
         if (savedName) setName(savedName);
-      } catch (e) {
-        // Invalid saved data, ignore
-      }
+      } catch (e) {}
+    }
+    
+    // Load local stamps
+    const savedStamps = localStorage.getItem(LOCAL_STAMPS_KEY);
+    if (savedStamps) {
+      try {
+        setLocalStamps(JSON.parse(savedStamps));
+      } catch (e) {}
+    }
+    
+    // Load local redemption
+    const savedRedemption = localStorage.getItem(REDEMPTION_KEY);
+    if (savedRedemption) {
+      try {
+        setLocalRedemption(JSON.parse(savedRedemption));
+      } catch (e) {}
     }
   }, []);
 
-  // Save visitor info to localStorage when checking stamps
-  const saveVisitorInfo = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
-  };
-  const [showRedeemDialog, setShowRedeemDialog] = useState(false);
-  const [workEmail, setWorkEmail] = useState("");
-
   const { data: booths } = useQuery<Booth[]>({
     queryKey: ['/api/booths'],
-  });
-
-  const { data: stampData, refetch: refetchStamps, isLoading: isLoadingStamps } = useQuery<{
-    stamps: (BoothStamp & { boothName: string })[];
-    totalStamps: number;
-    canRedeem: boolean;
-    hasRedeemed: boolean;
-    redemption?: Redemption;
-  }>({
-    queryKey: ['/api/stamps', email],
-    enabled: false,
   });
 
   const redeemMutation = useMutation({
@@ -64,14 +77,21 @@ export default function Stamps() {
       const res = await apiRequest('POST', '/api/redeem', data);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setShowRedeemDialog(false);
+      
+      // Save redemption locally
+      const redemption: LocalRedemption = {
+        workEmail,
+        redeemedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(REDEMPTION_KEY, JSON.stringify(redemption));
+      setLocalRedemption(redemption);
+      
       toast({
         title: "Prize Redeemed!",
         description: "Congratulations! Show this confirmation to the registration desk.",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/stamps', email] });
-      refetchStamps();
     },
     onError: (error: any) => {
       toast({
@@ -82,21 +102,15 @@ export default function Stamps() {
     },
   });
 
-  const handleCheckStamps = () => {
+  const handleRedeem = () => {
     if (!email || !name) {
       toast({
         title: "Missing Information",
-        description: "Please enter your email and name.",
+        description: "Please enter your email and name first.",
         variant: "destructive",
       });
       return;
     }
-    saveVisitorInfo();
-    setHasChecked(true);
-    refetchStamps();
-  };
-
-  const handleRedeem = () => {
     if (!workEmail) {
       toast({
         title: "Missing Work Email",
@@ -105,6 +119,10 @@ export default function Stamps() {
       });
       return;
     }
+    
+    // Save visitor info
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
+    
     redeemMutation.mutate({
       visitorEmail: email,
       visitorName: name,
@@ -112,11 +130,11 @@ export default function Stamps() {
     });
   };
 
-  const collectedBoothIds = new Set(stampData?.stamps?.map(s => s.boothId) || []);
-  const progress = stampData?.totalStamps || 0;
+  const collectedBoothIds = new Set(localStamps.map(s => s.boothId));
+  const progress = localStamps.length;
   const totalBooths = booths?.length || 20;
-  const canRedeem = stampData?.canRedeem || false;
-  const hasRedeemed = stampData?.hasRedeemed || false;
+  const canRedeem = progress >= STAMPS_REQUIRED && !localRedemption;
+  const hasRedeemed = !!localRedemption;
 
   return (
     <div className="flex-1 p-4 overflow-y-auto">
@@ -129,64 +147,28 @@ export default function Stamps() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Search className="w-5 h-5" />
-              Check My Stamps
-            </CardTitle>
-            <CardDescription>Enter your details to view your collected stamps</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="visitor-email">Your Email</Label>
-                <Input
-                  id="visitor-email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  data-testid="input-visitor-email"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="visitor-name">Your Name</Label>
-                <Input
-                  id="visitor-name"
-                  type="text"
-                  placeholder="Enter your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  data-testid="input-visitor-name"
-                />
-              </div>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Stamp className="w-5 h-5" />
+                Your Progress
+              </CardTitle>
+              <Badge variant={progress >= STAMPS_REQUIRED ? "default" : "secondary"}>
+                {progress} / {totalBooths} booths visited
+              </Badge>
             </div>
-            <Button 
-              onClick={handleCheckStamps} 
-              disabled={isLoadingStamps}
-              className="w-full"
-              data-testid="button-check-stamps"
-            >
-              {isLoadingStamps ? "Checking..." : "Check My Stamps"}
-            </Button>
-          </CardContent>
-        </Card>
-
-        {hasChecked && stampData && (
-          <>
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <Stamp className="w-5 h-5" />
-                    Your Progress
-                  </CardTitle>
-                  <Badge variant={progress >= STAMPS_REQUIRED ? "default" : "secondary"}>
-                    {progress} / {totalBooths} booths visited
-                  </Badge>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {progress === 0 ? (
+                <div className="text-center py-6">
+                  <QrCode className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                  <p className="text-muted-foreground mb-2">No stamps collected yet</p>
+                  <p className="text-sm text-muted-foreground">
+                    Scan booth QR codes to collect stamps and earn prizes!
+                  </p>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
+              ) : (
+                <>
                   <div className="text-center mb-2">
                     <p className="text-sm text-muted-foreground">
                       {progress >= STAMPS_REQUIRED 
@@ -213,7 +195,7 @@ export default function Stamps() {
                       <div>
                         <p className="font-medium text-green-700 dark:text-green-400">Prize Already Redeemed!</p>
                         <p className="text-sm text-muted-foreground">
-                          Redeemed on {new Date(stampData.redemption?.redeemedAt || '').toLocaleDateString()}
+                          Redeemed on {new Date(localRedemption?.redeemedAt || '').toLocaleDateString()}
                         </p>
                       </div>
                     </div>
@@ -224,65 +206,92 @@ export default function Stamps() {
                         <div>
                           <p className="font-medium text-amber-700 dark:text-amber-400">You can redeem a prize!</p>
                           <p className="text-sm text-muted-foreground">
-                            You've collected {STAMPS_REQUIRED} stamps from unique booths
+                            You've collected {STAMPS_REQUIRED}+ stamps from unique booths
                           </p>
                         </div>
                       </div>
                       <Button 
                         onClick={() => setShowRedeemDialog(true)}
-                        className="bg-amber-500 hover:bg-amber-600 w-full sm:w-auto"
+                        className="bg-amber-500 w-full sm:w-auto"
                         data-testid="button-redeem-prize"
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
                         Redeem Your Prize
                       </Button>
                     </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground text-center">
-                      Collect {STAMPS_REQUIRED - progress} more stamp(s) from unique booths to redeem a prize!
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>All Booths</CardTitle>
-                <CardDescription>Visit booths and scan their QR codes to collect stamps</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {booths?.map((booth) => {
-                    const isCollected = collectedBoothIds.has(booth.id);
-                    return (
-                      <div 
-                        key={booth.id}
-                        className={`flex items-center gap-3 p-3 rounded-lg border ${
-                          isCollected 
-                            ? 'bg-green-500/10 border-green-500/20' 
-                            : 'bg-muted/50 border-border'
-                        }`}
-                      >
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                          isCollected ? 'bg-green-500' : 'bg-muted'
-                        }`}>
-                          {isCollected ? (
-                            <CheckCircle className="w-5 h-5 text-white" />
-                          ) : (
-                            <Stamp className="w-4 h-4 text-muted-foreground" />
-                          )}
-                        </div>
-                        <span className={isCollected ? 'font-medium' : 'text-muted-foreground'}>
-                          {booth.name}
-                        </span>
+        {progress > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Collected Stamps</CardTitle>
+              <CardDescription>Booths you've visited</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {localStamps.map((stamp, index) => (
+                  <div 
+                    key={`${stamp.boothId}-${index}`}
+                    className="flex items-center gap-3 p-3 rounded-lg bg-green-500/10 border border-green-500/20"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+                      <CheckCircle className="w-5 h-5 text-white" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="font-medium truncate block">{stamp.boothName}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(stamp.collectedAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {booths && booths.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>All Booths</CardTitle>
+              <CardDescription>Visit booths and scan their QR codes to collect stamps</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {booths.map((booth) => {
+                  const isCollected = collectedBoothIds.has(booth.id);
+                  return (
+                    <div 
+                      key={booth.id}
+                      className={`flex items-center gap-3 p-3 rounded-lg border ${
+                        isCollected 
+                          ? 'bg-green-500/10 border-green-500/20' 
+                          : 'bg-muted/50 border-border'
+                      }`}
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        isCollected ? 'bg-green-500' : 'bg-muted'
+                      }`}>
+                        {isCollected ? (
+                          <CheckCircle className="w-5 h-5 text-white" />
+                        ) : (
+                          <Stamp className="w-4 h-4 text-muted-foreground" />
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          </>
+                      <span className={isCollected ? 'font-medium' : 'text-muted-foreground'}>
+                        {booth.name}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         <Dialog open={showRedeemDialog} onOpenChange={setShowRedeemDialog}>
@@ -293,11 +302,35 @@ export default function Stamps() {
                 Redeem Your Prize
               </DialogTitle>
               <DialogDescription>
-                Please enter your work email to complete the redemption. 
-                Each work email can only redeem one prize.
+                Please enter your details to complete the redemption. 
+                Each person can only redeem one prize.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="redeem-email">Your Email</Label>
+                  <Input
+                    id="redeem-email"
+                    type="email"
+                    placeholder="Enter your email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    data-testid="input-redeem-email"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="redeem-name">Your Name</Label>
+                  <Input
+                    id="redeem-name"
+                    type="text"
+                    placeholder="Enter your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    data-testid="input-redeem-name"
+                  />
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="work-email">Work Email Address</Label>
                 <Input
@@ -313,19 +346,19 @@ export default function Stamps() {
                 </p>
               </div>
             </div>
-            <DialogFooter>
+            <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowRedeemDialog(false)}>
                 Cancel
               </Button>
               <Button 
                 onClick={handleRedeem} 
-                disabled={redeemMutation.isPending || !workEmail}
-                className="bg-amber-500 hover:bg-amber-600"
+                disabled={redeemMutation.isPending || !workEmail || !email || !name}
+                className="bg-amber-500"
                 data-testid="button-confirm-redeem"
               >
                 {redeemMutation.isPending ? "Processing..." : "Confirm Redemption"}
               </Button>
-            </DialogFooter>
+            </div>
           </DialogContent>
         </Dialog>
       </div>
