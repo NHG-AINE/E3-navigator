@@ -27,6 +27,7 @@ export default function BoothScan() {
   const { toast } = useToast();
   
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [collected, setCollected] = useState(false);
   const [totalStamps, setTotalStamps] = useState(0);
   const [canRedeem, setCanRedeem] = useState(false);
@@ -37,8 +38,9 @@ export default function BoothScan() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
-        const { email: savedEmail } = JSON.parse(saved);
+        const { email: savedEmail, name: savedName } = JSON.parse(saved);
         if (savedEmail) setEmail(savedEmail);
+        if (savedName) setName(savedName);
       } catch (e) {
         // Invalid saved data, ignore
       }
@@ -95,7 +97,7 @@ export default function BoothScan() {
   };
 
   const saveVisitorInfo = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ email, name }));
   };
 
   const collectStampMutation = useMutation({
@@ -147,10 +149,10 @@ export default function BoothScan() {
   });
 
   const handleCollectStamp = () => {
-    if (!email) {
+    if (!email || !name.trim()) {
       toast({
         title: "Missing Information",
-        description: "Please enter your work email address.",
+        description: "Please enter your name and work email address.",
         variant: "destructive",
       });
       return;
@@ -159,7 +161,7 @@ export default function BoothScan() {
     
     collectStampMutation.mutate({
       visitorEmail: email,
-      visitorName: "",
+      visitorName: name.trim(),
       boothId: booth.id,
     });
   };
@@ -242,6 +244,17 @@ export default function BoothScan() {
             ) : (
               <>
                 <div className="space-y-2">
+                  <Label htmlFor="scan-name">Your Name</Label>
+                  <Input
+                    id="scan-name"
+                    type="text"
+                    placeholder="John Doe"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    data-testid="input-scan-name"
+                  />
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="scan-email">Work Email Address</Label>
                   <Input
                     id="scan-email"
@@ -254,7 +267,7 @@ export default function BoothScan() {
                 </div>
                 <Button
                   onClick={handleCollectStamp}
-                  disabled={collectStampMutation.isPending || !email}
+                  disabled={collectStampMutation.isPending || !email || !name.trim()}
                   className="w-full"
                   data-testid="button-collect-stamp"
                 >
