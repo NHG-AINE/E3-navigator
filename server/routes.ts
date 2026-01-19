@@ -1391,10 +1391,31 @@ ${conferenceContext}`;
     try {
       await db.delete(boothStamps);
       await db.delete(redemptions);
+      
+      // Save reset timestamp so clients can clear their localStorage
+      const resetTimestamp = new Date().toISOString();
+      await db.insert(appSettings)
+        .values({ key: "stamps_reset_at", value: resetTimestamp, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: appSettings.key,
+          set: { value: resetTimestamp, updatedAt: new Date() }
+        });
+      
       res.json({ success: true, message: "All stamps and redemptions have been cleared" });
     } catch (error) {
       console.error("Error clearing stamps:", error);
       res.status(500).json({ message: "Failed to clear stamps" });
+    }
+  });
+  
+  // Get stamps reset timestamp (for client localStorage sync)
+  app.get("/api/settings/stamps-reset", async (req, res) => {
+    try {
+      const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_reset_at"));
+      res.json({ resetAt: setting?.value || null });
+    } catch (error) {
+      console.error("Error fetching stamps reset timestamp:", error);
+      res.json({ resetAt: null });
     }
   });
 

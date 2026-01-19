@@ -13,6 +13,8 @@ import e3Logo from "@assets/e3_logo.png";
 
 const STORAGE_KEY = "e3_stamp_visitor";
 const LOCAL_STAMPS_KEY = "e3_local_stamps";
+const REDEMPTION_KEY = "e3_redemption";
+const LAST_RESET_KEY = "e3_last_reset";
 
 interface LocalStamp {
   boothId: number;
@@ -57,6 +59,28 @@ export default function BoothScan() {
     queryKey: ['/api/settings/stamps-required'],
   });
   const stampsRequired = settingsData?.stampsRequired ?? 5;
+  
+  // Check for server reset and clear localStorage if needed
+  const { data: resetData } = useQuery<{ resetAt: string | null }>({
+    queryKey: ['/api/settings/stamps-reset'],
+  });
+  
+  useEffect(() => {
+    if (resetData?.resetAt) {
+      const lastKnownReset = localStorage.getItem(LAST_RESET_KEY);
+      if (lastKnownReset !== resetData.resetAt) {
+        // Server has been reset since last visit - clear local data
+        localStorage.removeItem(LOCAL_STAMPS_KEY);
+        localStorage.removeItem(REDEMPTION_KEY);
+        localStorage.setItem(LAST_RESET_KEY, resetData.resetAt);
+        // Reset local state
+        setCollected(false);
+        setTotalStamps(0);
+        setCanRedeem(false);
+        setAlreadyCollectedLocally(false);
+      }
+    }
+  }, [resetData]);
   
   const loading = isLoading || isPending || isFetching;
 
