@@ -72,6 +72,30 @@ export default function Stamps() {
     queryKey: ['/api/booths'],
   });
 
+  // Check server for redemption status if we have an email
+  const { data: serverData } = useQuery<{
+    stamps: any[];
+    totalStamps: number;
+    canRedeem: boolean;
+    hasRedeemed: boolean;
+    redemption?: { redeemedAt: string; workEmail: string };
+  }>({
+    queryKey: ['/api/stamps', email],
+    enabled: !!email,
+  });
+
+  // Sync server redemption status to local
+  useEffect(() => {
+    if (serverData?.hasRedeemed && serverData.redemption && !localRedemption) {
+      const redemption: LocalRedemption = {
+        workEmail: serverData.redemption.workEmail,
+        redeemedAt: serverData.redemption.redeemedAt,
+      };
+      localStorage.setItem(REDEMPTION_KEY, JSON.stringify(redemption));
+      setLocalRedemption(redemption);
+    }
+  }, [serverData, localRedemption]);
+
   const redeemMutation = useMutation({
     mutationFn: async (data: { visitorEmail: string; visitorName: string; workEmail: string }) => {
       const res = await apiRequest('POST', '/api/redeem', data);
@@ -133,8 +157,9 @@ export default function Stamps() {
   const collectedBoothIds = new Set(localStamps.map(s => s.boothId));
   const progress = localStamps.length;
   const totalBooths = booths?.length || 20;
-  const canRedeem = progress >= STAMPS_REQUIRED && !localRedemption;
-  const hasRedeemed = !!localRedemption;
+  // Check both local and server for redemption status
+  const hasRedeemed = !!localRedemption || serverData?.hasRedeemed === true;
+  const canRedeem = progress >= STAMPS_REQUIRED && !hasRedeemed;
 
   return (
     <div className="flex-1 p-4 overflow-y-auto">
@@ -195,7 +220,7 @@ export default function Stamps() {
                       <div>
                         <p className="font-medium text-green-700 dark:text-green-400">Prize Already Redeemed!</p>
                         <p className="text-sm text-muted-foreground">
-                          Redeemed on {new Date(localRedemption?.redeemedAt || '').toLocaleDateString()}
+                          Redeemed on {new Date(localRedemption?.redeemedAt || serverData?.redemption?.redeemedAt || '').toLocaleDateString()}
                         </p>
                       </div>
                     </div>
