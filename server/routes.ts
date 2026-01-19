@@ -781,6 +781,41 @@ export async function registerRoutes(
     }
   });
 
+  // Get stamps required setting (public)
+  app.get("/api/settings/stamps-required", async (req, res) => {
+    try {
+      const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_required"));
+      const stampsRequired = setting ? parseInt(setting.value) : 5;
+      res.json({ stampsRequired });
+    } catch (error) {
+      console.error("Error fetching stamps required:", error);
+      res.json({ stampsRequired: 5 }); // Default fallback
+    }
+  });
+
+  // Admin: Set stamps required
+  app.post("/api/admin/settings/stamps-required", isAdmin, async (req, res) => {
+    try {
+      const { stampsRequired } = req.body;
+      if (typeof stampsRequired !== 'number' || stampsRequired < 1 || stampsRequired > 50) {
+        return res.status(400).json({ message: "Stamps required must be a number between 1 and 50" });
+      }
+
+      const value = stampsRequired.toString();
+      await db.insert(appSettings)
+        .values({ key: "stamps_required", value, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: appSettings.key,
+          set: { value, updatedAt: new Date() }
+        });
+
+      res.json({ success: true, stampsRequired });
+    } catch (error) {
+      console.error("Error setting stamps required:", error);
+      res.status(500).json({ message: "Failed to update stamps required" });
+    }
+  });
+
   // Chatbot: Get chat history for a session
   app.get("/api/chatbot/history/:sessionId", async (req, res) => {
     try {
@@ -1196,11 +1231,16 @@ ${conferenceContext}`;
         .where(eq(boothStamps.visitorEmail, email));
       const uniqueBoothIds = Array.from(new Set(stamps.map(s => s.boothId)));
 
-      if (uniqueBoothIds.length < 5) {
+      // Get required stamps from settings
+      const [stampsSetting] = await db.select().from(appSettings).where(eq(appSettings.key, "stamps_required"));
+      const stampsRequired = stampsSetting ? parseInt(stampsSetting.value) : 5;
+
+      if (uniqueBoothIds.length < stampsRequired) {
         return res.status(400).json({ 
-          message: `You need at least 5 stamps to redeem. You have ${uniqueBoothIds.length}.`,
+          message: `You need at least ${stampsRequired} stamps to redeem. You have ${uniqueBoothIds.length}.`,
           notEnoughStamps: true,
-          currentCount: uniqueBoothIds.length
+          currentCount: uniqueBoothIds.length,
+          stampsRequired
         });
       }
 

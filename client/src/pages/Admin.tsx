@@ -82,6 +82,112 @@ function ChatbotToggle() {
   );
 }
 
+function StampsRequiredSetting() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [newValue, setNewValue] = useState<number>(5);
+  
+  const { data: settings, isLoading } = useQuery<{ stampsRequired: number }>({
+    queryKey: ["/api/settings/stamps-required"],
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (stampsRequired: number) => {
+      const res = await apiRequest("POST", "/api/admin/settings/stamps-required", { stampsRequired });
+      return res.json();
+    },
+    onSuccess: (_, stampsRequired) => {
+      toast({ title: `Stamps required updated to ${stampsRequired}` });
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/stamps-required"] });
+      setEditing(false);
+    },
+    onError: () => {
+      toast({ title: "Failed to update stamps required", variant: "destructive" });
+    },
+  });
+
+  const handleEdit = () => {
+    setNewValue(settings?.stampsRequired ?? 5);
+    setEditing(true);
+  };
+
+  const handleSave = () => {
+    if (newValue >= 1 && newValue <= 50) {
+      updateMutation.mutate(newValue);
+    }
+  };
+
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Gift className="w-4 h-4 text-amber-500" />
+          Booth Stamps Redemption
+        </CardTitle>
+        <CardDescription>
+          Set how many stamps are required for attendees to redeem a prize.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium">Stamps Required:</span>
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : editing ? (
+              <Input
+                type="number"
+                min={1}
+                max={50}
+                value={newValue}
+                onChange={(e) => setNewValue(parseInt(e.target.value) || 1)}
+                className="w-20"
+                data-testid="input-stamps-required"
+              />
+            ) : (
+              <Badge variant="default" className="bg-amber-500">
+                {settings?.stampsRequired ?? 5}
+              </Badge>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {editing ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={updateMutation.isPending}
+                  data-testid="button-save-stamps-required"
+                >
+                  {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleEdit}
+                data-testid="button-edit-stamps-required"
+              >
+                <Pencil className="w-4 h-4 mr-1" />
+                Edit
+              </Button>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function isAdminAuthenticated(): boolean {
   try {
     const stored = localStorage.getItem(AUTH_KEY);
@@ -1765,6 +1871,7 @@ export default function Admin() {
             <h2 className="text-lg font-semibold">Settings & Reset Options</h2>
             
             <ChatbotToggle />
+            <StampsRequiredSetting />
             
             <div className="grid gap-4 md:grid-cols-3">
               <Card>

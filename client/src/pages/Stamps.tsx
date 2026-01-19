@@ -13,7 +13,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Booth, Redemption } from "@shared/schema";
 import e3Logo from "@assets/e3_logo.png";
 
-const STAMPS_REQUIRED = 5;
+const DEFAULT_STAMPS_REQUIRED = 5;
 const STORAGE_KEY = "e3_stamp_visitor";
 const LOCAL_STAMPS_KEY = "e3_local_stamps";
 const REDEMPTION_KEY = "e3_redemption";
@@ -71,6 +71,12 @@ export default function Stamps() {
   const { data: booths } = useQuery<Booth[]>({
     queryKey: ['/api/booths'],
   });
+
+  // Fetch stamps required setting
+  const { data: settingsData } = useQuery<{ stampsRequired: number }>({
+    queryKey: ['/api/settings/stamps-required'],
+  });
+  const stampsRequired = settingsData?.stampsRequired ?? DEFAULT_STAMPS_REQUIRED;
 
   // Check server for redemption status if we have an email
   const { data: serverData } = useQuery<{
@@ -159,7 +165,7 @@ export default function Stamps() {
   const totalBooths = booths?.length || 20;
   // Check both local and server for redemption status
   const hasRedeemed = !!localRedemption || serverData?.hasRedeemed === true;
-  const canRedeem = progress >= STAMPS_REQUIRED && !hasRedeemed;
+  const canRedeem = progress >= stampsRequired && !hasRedeemed;
 
   return (
     <div className="flex-1 p-4 overflow-y-auto">
@@ -177,7 +183,7 @@ export default function Stamps() {
                 <Stamp className="w-5 h-5" />
                 Your Progress
               </CardTitle>
-              <Badge variant={progress >= STAMPS_REQUIRED ? "default" : "secondary"}>
+              <Badge variant={progress >= stampsRequired ? "default" : "secondary"}>
                 {progress} / {totalBooths} booths visited
               </Badge>
             </div>
@@ -196,9 +202,9 @@ export default function Stamps() {
                 <>
                   <div className="text-center mb-2">
                     <p className="text-sm text-muted-foreground">
-                      {progress >= STAMPS_REQUIRED 
+                      {progress >= stampsRequired 
                         ? "You've collected enough stamps to redeem a prize!" 
-                        : `Collect ${STAMPS_REQUIRED - progress} more to unlock prize redemption`}
+                        : `Collect ${stampsRequired - progress} more to unlock prize redemption`}
                     </p>
                   </div>
                   
@@ -231,7 +237,7 @@ export default function Stamps() {
                         <div>
                           <p className="font-medium text-amber-700 dark:text-amber-400">You can redeem a prize!</p>
                           <p className="text-sm text-muted-foreground">
-                            You've collected {STAMPS_REQUIRED}+ stamps from unique booths
+                            You've collected {stampsRequired}+ stamps from unique booths
                           </p>
                         </div>
                       </div>
